@@ -623,64 +623,6 @@ def render_datasheet(unit: dict, name_to_id: dict[str, str], count: int = 1) -> 
 
 
 # ═══════════════════════════════════════════════════════════════════════════════
-#  Roster export formatter
-# ═══════════════════════════════════════════════════════════════════════════════
-
-def _unit_composition_label(unit: dict) -> str:
-    """Return a short composition string like '5 models' for the export."""
-    comp = unit.get("composition") or {}
-    costs = comp.get("costs", [])
-    if not costs:
-        return ""
-    pts = unit.get("points")
-    if len(costs) == 1:
-        return costs[0].get("models", "")
-    if isinstance(pts, int):
-        for c in costs:
-            if c.get("points") == pts:
-                return c.get("models", "")
-    return costs[0].get("models", "")
-
-
-def format_roster_export(
-    roster: list[dict],
-    lookup: dict[str, dict],
-    warlord_id: str | None = None,
-) -> str:
-    if not roster:
-        return "(Roster jest pusty — dodaj jednostki, aby wygenerować rozpiskę.)"
-
-    total = roster_total_points(roster)
-
-    factions = [lookup[e["uid"]].get("faction", "Aeldari") for e in roster if e["uid"] in lookup]
-    faction = factions[0] if factions else "Aeldari"
-
-    lines: list[str] = [
-        f"++ Army Roster ({faction}) [{total} pts] ++",
-        "",
-    ]
-
-    for entry in roster:
-        uid  = entry["uid"]
-        unit = lookup.get(uid)
-        if not unit:
-            continue
-        name   = unit["name"]
-        pts    = entry.get("points")
-        models = entry.get("models", "")
-        pts_str   = f"{pts} pts" if isinstance(pts, int) else "? pts"
-        comp_part = f" [{models}]" if models else ""
-        warlord_tag = "  ★ WARLORD" if uid == warlord_id else ""
-        lines.append(f"{name}{comp_part} - {pts_str}{warlord_tag}")
-
-    lines += [
-        "",
-        f"++ Total: {total} pts ++",
-    ]
-    return "\n".join(lines)
-
-
-# ═══════════════════════════════════════════════════════════════════════════════
 #  Print renderer  (pure-HTML — no Streamlit widgets)
 # ═══════════════════════════════════════════════════════════════════════════════
 
@@ -1031,12 +973,11 @@ def render_sidebar(roster: list[dict], lookup: dict[str, dict]) -> None:
     st.sidebar.divider()
     st.sidebar.metric("Całkowity koszt punktowy", f"{total} pts")
 
-    # ── Export section ────────────────────────────────────────────────────────
+    # ── Warlord + druk ────────────────────────────────────────────────────────
     if roster:
         st.sidebar.divider()
-        st.sidebar.markdown("**Eksport Rozpiski**")
 
-        # Warlord picker — deduplicated by unit id
+        # Warlord picker — deduplicated by unit id (needed for print badge)
         seen_wl_uids: set[str] = set()
         roster_names: list[str] = []
         for entry in roster:
@@ -1066,19 +1007,6 @@ def render_sidebar(roster: list[dict], lookup: dict[str, dict]) -> None:
         name_to_uid = {lookup[e["uid"]]["name"]: e["uid"] for e in roster if e["uid"] in lookup}
         st.session_state.warlord_id = name_to_uid.get(chosen_warlord)
 
-        # Generate and display export text
-        export_text = format_roster_export(roster, lookup, st.session_state.warlord_id)
-        st.sidebar.code(export_text, language="markdown")
-        st.sidebar.download_button(
-            label="⬇ Pobierz roster.txt",
-            data=export_text,
-            file_name="roster.txt",
-            mime="text/plain",
-            use_container_width=True,
-        )
-
-        # ── Print / PDF button ────────────────────────────────────────────────
-        st.sidebar.divider()
         if st.sidebar.button(
             "🖨️ Przejdź do widoku wydruku",
             use_container_width=True,
