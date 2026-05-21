@@ -272,13 +272,9 @@ def extract_transport_units(text: str, name_to_id: dict[str, str]) -> list[tuple
     return found
 
 
-def roster_total_points(roster: list[str], lookup: dict[str, dict]) -> int:
-    total = 0
-    for uid in roster:
-        pts = lookup.get(uid, {}).get("points", 0)
-        if isinstance(pts, int):
-            total += pts
-    return total
+def roster_total_points(roster: list[dict], _lookup: dict | None = None) -> int:
+    """Sum points from roster entries.  Each entry: {"uid": str, "points": int, "models": str}."""
+    return sum(e.get("points", 0) for e in roster if isinstance(e, dict))
 
 
 # ═══════════════════════════════════════════════════════════════════════════════
@@ -647,16 +643,16 @@ def _unit_composition_label(unit: dict) -> str:
 
 
 def format_roster_export(
-    roster: list[str],
+    roster: list[dict],
     lookup: dict[str, dict],
     warlord_id: str | None = None,
 ) -> str:
     if not roster:
         return "(Roster jest pusty — dodaj jednostki, aby wygenerować rozpiskę.)"
 
-    total = roster_total_points(roster, lookup)
+    total = roster_total_points(roster)
 
-    factions = [lookup[uid].get("faction", "Aeldari") for uid in roster if uid in lookup]
+    factions = [lookup[e["uid"]].get("faction", "Aeldari") for e in roster if e["uid"] in lookup]
     faction = factions[0] if factions else "Aeldari"
 
     lines: list[str] = [
@@ -664,17 +660,16 @@ def format_roster_export(
         "",
     ]
 
-    for uid in roster:
+    for entry in roster:
+        uid  = entry["uid"]
         unit = lookup.get(uid)
         if not unit:
             continue
-        name = unit["name"]
-        pts  = unit.get("points")
-        pts_str = f"{pts} pts" if isinstance(pts, int) else "? pts"
-
-        comp_label = _unit_composition_label(unit)
-        comp_part  = f" [{comp_label}]" if comp_label else ""
-
+        name   = unit["name"]
+        pts    = entry.get("points")
+        models = entry.get("models", "")
+        pts_str   = f"{pts} pts" if isinstance(pts, int) else "? pts"
+        comp_part = f" [{models}]" if models else ""
         warlord_tag = "  ★ WARLORD" if uid == warlord_id else ""
         lines.append(f"{name}{comp_part} - {pts_str}{warlord_tag}")
 
@@ -901,7 +896,7 @@ def _render_unit_print_html(unit: dict, warlord_id: str | None = None, count: in
 
 
 def render_print_section(
-    roster:     list[str],
+    roster:     list[dict],
     lookup:     dict[str, dict],
     warlord_id: str | None = None,
 ) -> None:
@@ -909,32 +904,42 @@ def render_print_section(
     if not roster:
         return
 
-    total      = roster_total_points(roster, lookup)
-    valid      = [uid for uid in roster if uid in lookup]
-    faction    = lookup[valid[0]].get("faction", "Aeldari") if valid else "Aeldari"
-    uid_counts = Counter(valid)
+    total   = roster_total_points(roster)
+    valid   = [e for e in roster if e["uid"] in lookup]
+    faction = lookup[valid[0]["uid"]].get("faction", "Aeldari") if valid else "Aeldari"
 
-    # ── Army-summary page ─────────────────────────────────────────────────────
+    # Total instances per uid (for xN badge on cards)
+    uid_counts: Counter[str] = Counter(e["uid"] for e in valid)
+
+    # ── Army-summary page: group by (uid, models) for per-variant rows ────────
+    variant_groups: dict[tuple[str, str], dict] = {}
+    seen_variant_order: list[tuple[str, str]] = []
+    for entry in valid:
+        uid    = entry["uid"]
+        models = entry.get("models", "")
+        key    = (uid, models)
+        if key not in variant_groups:
+            variant_groups[key] = {"uid": uid, "models": models, "count": 0, "total_pts": 0}
+            seen_variant_order.append(key)
+        variant_groups[key]["count"]     += 1
+        variant_groups[key]["total_pts"] += entry.get("points", 0)
+
     summary_rows = ""
-    seen_summary: set[str] = set()
-    for uid in valid:
-        if uid in seen_summary:
-            continue
-        seen_summary.add(uid)
-        unit       = lookup[uid]
-        cnt        = uid_counts[uid]
-        wl_star    = " ★" if uid == warlord_id else ""
-        pts        = unit.get("points", "—")
-        unit_label = unit["name"] + (f" (x{cnt})" if cnt > 1 else "") + wl_star
-        if isinstance(pts, int):
-            pts_str = f"{pts * cnt} pts" if cnt > 1 else f"{pts} pts"
-        else:
-            pts_str = "—"
-        comp_label = _unit_composition_label(unit)
+    for key in seen_variant_order:
+        vg        = variant_groups[key]
+        uid       = vg["uid"]
+        unit      = lookup[uid]
+        cnt       = vg["count"]
+        total_pts = vg["total_pts"]
+        models    = vg["models"]
+        wl_star   = " ★" if uid == warlord_id else ""
+        cnt_tag   = f" (x{cnt})" if cnt > 1 else ""
+        name_label = unit["name"] + (f" ({models})" if models else "") + cnt_tag + wl_star
+        pts_str    = f"{total_pts} pts"
         summary_rows += (
             f'<tr>'
-            f'<td style="padding:4px 8px; border:1px solid #ccc;">{unit_label}</td>'
-            f'<td style="padding:4px 8px; border:1px solid #ccc; color:#555;">{comp_label}</td>'
+            f'<td style="padding:4px 8px; border:1px solid #ccc;">{name_label}</td>'
+            f'<td style="padding:4px 8px; border:1px solid #ccc; color:#555;">{models}</td>'
             f'<td style="padding:4px 8px; border:1px solid #ccc; text-align:right; '
             f'font-weight:700;">{pts_str}</td>'
             f'</tr>'
@@ -970,7 +975,8 @@ def render_print_section(
 
     seen_cards: set[str] = set()
     unit_cards_parts: list[str] = []
-    for uid in valid:
+    for entry in valid:
+        uid = entry["uid"]
         if uid in seen_cards:
             continue
         seen_cards.add(uid)
@@ -989,17 +995,25 @@ def render_print_section(
 #  Sidebar (roster panel)
 # ═══════════════════════════════════════════════════════════════════════════════
 
-def render_sidebar(roster: list[str], lookup: dict[str, dict]) -> None:
+def render_sidebar(roster: list[dict], lookup: dict[str, dict]) -> None:
     st.sidebar.header("Roster")
     if not roster:
         st.sidebar.caption("Koszyk jest pusty. Dodaj jednostkę z głównego ekranu.")
     else:
-        for index, unit_id in enumerate(roster):
+        for index, entry in enumerate(roster):
+            unit_id = entry["uid"]
             unit = lookup.get(unit_id)
             if not unit:
                 continue
-            pts = unit.get("points", "?")
-            label = f"{unit['name']}  —  {pts} pts" if isinstance(pts, int) else unit["name"]
+            pts    = entry.get("points", "?")
+            models = entry.get("models", "")
+            name   = unit["name"]
+            if models:
+                label = f"{name} ({models})  —  {pts} pts"
+            elif isinstance(pts, int):
+                label = f"{name}  —  {pts} pts"
+            else:
+                label = name
 
             col_name, col_remove = st.sidebar.columns([3, 1])
             with col_name:
@@ -1010,10 +1024,10 @@ def render_sidebar(roster: list[str], lookup: dict[str, dict]) -> None:
                 if st.button("✕", key=f"remove_{unit_id}_{index}"):
                     roster.pop(index)
                     if st.session_state.selected_unit == unit_id:
-                        st.session_state.selected_unit = roster[-1] if roster else None
+                        st.session_state.selected_unit = roster[-1]["uid"] if roster else None
                     st.rerun()
 
-    total = roster_total_points(roster, lookup)
+    total = roster_total_points(roster)
     st.sidebar.divider()
     st.sidebar.metric("Całkowity koszt punktowy", f"{total} pts")
 
@@ -1022,13 +1036,20 @@ def render_sidebar(roster: list[str], lookup: dict[str, dict]) -> None:
         st.sidebar.divider()
         st.sidebar.markdown("**Eksport Rozpiski**")
 
-        # Warlord picker
-        roster_names = [lookup[uid]["name"] for uid in roster if uid in lookup]
+        # Warlord picker — deduplicated by unit id
+        seen_wl_uids: set[str] = set()
+        roster_names: list[str] = []
+        for entry in roster:
+            uid = entry["uid"]
+            if uid in lookup and uid not in seen_wl_uids:
+                roster_names.append(lookup[uid]["name"])
+                seen_wl_uids.add(uid)
+
         warlord_options = ["— (Brak) —"] + roster_names
         current_warlord_name = (
             lookup[st.session_state.warlord_id]["name"]
             if st.session_state.warlord_id and st.session_state.warlord_id in lookup
-            and st.session_state.warlord_id in roster
+            and any(e["uid"] == st.session_state.warlord_id for e in roster)
             else "— (Brak) —"
         )
         warlord_index = (
@@ -1042,7 +1063,7 @@ def render_sidebar(roster: list[str], lookup: dict[str, dict]) -> None:
             index=warlord_index,
             key="warlord_select",
         )
-        name_to_uid = {lookup[uid]["name"]: uid for uid in roster if uid in lookup}
+        name_to_uid = {lookup[e["uid"]]["name"]: e["uid"] for e in roster if e["uid"] in lookup}
         st.session_state.warlord_id = name_to_uid.get(chosen_warlord)
 
         # Generate and display export text
@@ -1113,22 +1134,61 @@ def main() -> None:
     st.title("Warhammer 40k — Army Builder")
     st.caption("Aeldari / Asuryani · lokalny builder list armii")
 
-    options = {u["name"]: u["id"] for u in units}
-    add_col, btn_col = st.columns([4, 1])
-    with add_col:
-        choice = st.selectbox("Wybierz jednostkę", options=list(options.keys()), label_visibility="collapsed")
+    options_map = {u["name"]: u["id"] for u in units}
+
+    unit_col, var_col, btn_col = st.columns([3, 2, 1])
+    with unit_col:
+        choice = st.selectbox(
+            "Wybierz jednostkę",
+            options=list(options_map.keys()),
+            label_visibility="collapsed",
+        )
+
+    chosen_uid  = options_map[choice]
+    chosen_unit = lookup[chosen_uid]
+
+    # Resolve cost tiers: prefer points_costs, fallback to composition.costs, then raw points
+    cost_tiers: list[dict] = chosen_unit.get("points_costs") or []
+    if not cost_tiers:
+        cost_tiers = (chosen_unit.get("composition") or {}).get("costs", [])
+    if not cost_tiers:
+        raw_pts = chosen_unit.get("points")
+        cost_tiers = [{"models": "", "points": raw_pts if isinstance(raw_pts, int) else 0}]
+
+    with var_col:
+        if len(cost_tiers) > 1:
+            variant_labels = [
+                f"{c['models']} — {c['points']} pts" if c.get("models") else f"{c['points']} pts"
+                for c in cost_tiers
+            ]
+            chosen_variant = st.selectbox(
+                "Rozmiar oddziału", variant_labels, key="variant_select"
+            )
+            chosen_tier = cost_tiers[variant_labels.index(chosen_variant)]
+        else:
+            chosen_tier = cost_tiers[0]
+            models_info = chosen_tier.get("models", "")
+            pts_info    = chosen_tier.get("points", "?")
+            info_text   = f"{models_info} — {pts_info} pts" if models_info else f"{pts_info} pts"
+            st.caption("Skład")
+            st.markdown(f"**{info_text}**")
+
     with btn_col:
+        st.write("")  # vertical spacer to align with selectbox control
         if st.button("➕ Dodaj do Rosteru", type="primary", use_container_width=True):
-            unit_id = options[choice]
-            st.session_state.roster.append(unit_id)
-            st.session_state.selected_unit = unit_id
+            st.session_state.roster.append({
+                "uid":    chosen_uid,
+                "points": chosen_tier.get("points", 0),
+                "models": chosen_tier.get("models", ""),
+            })
+            st.session_state.selected_unit = chosen_uid
             st.rerun()
 
     selected_id = st.session_state.selected_unit
     if selected_id and selected_id in lookup:
         st.divider()
-        unit_count = Counter(st.session_state.roster).get(selected_id, 1)
-        render_datasheet(lookup[selected_id], name_to_id, count=unit_count)
+        unit_count = sum(1 for e in st.session_state.roster if e["uid"] == selected_id)
+        render_datasheet(lookup[selected_id], name_to_id, count=max(unit_count, 1))
     elif st.session_state.roster:
         st.info("Wybierz jednostkę z panelu Roster (kliknij nazwę), aby zobaczyć kartę.")
     else:
