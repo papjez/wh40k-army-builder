@@ -1713,19 +1713,25 @@ def render_sidebar(roster: list[dict], lookup: dict[str, dict]) -> None:
 
         # ── Link do udostępnienia (base64 URL) ────────────────────────────────
         try:
-            encoded = base64.urlsafe_b64encode(
+            encoded   = base64.urlsafe_b64encode(
                 roster_json.encode("utf-8")
             ).decode("utf-8").rstrip("=")
-            base_url = st.get_option("browser.serverAddress") or "localhost"
-            port     = st.get_option("browser.serverPort") or 8501
-            share_url = f"http://{base_url}:{port}/?army={encoded}"
-        except Exception:
             share_url = f"/?army={encoded}"
+        except Exception:
+            encoded   = ""
+            share_url = "/"
+        st.sidebar.markdown("🔗 **Udostępnij armię**")
+        st.sidebar.link_button(
+            "Otwórz link do rozpiski",
+            share_url,
+            use_container_width=True,
+            help="Otwiera rozpiskę w bieżącej karcie; skopiuj adres z paska przeglądarki.",
+        )
         st.sidebar.text_input(
-            "🔗 Link do udostępnienia",
+            "Lub skopiuj link ręcznie",
             value=share_url,
-            disabled=True,
-            help="Skopiuj i wyślij znajomemu — po otwarciu automatycznie wczyta Twoją rozpiskę.",
+            help="Zaznacz tekst i skopiuj (Ctrl+C), następnie wyślij znajomemu.",
+            label_visibility="collapsed",
         )
 
 
