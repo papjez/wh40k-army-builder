@@ -4,16 +4,95 @@ Warhammer 40k Army Builder — Streamlit UI.
 
 from __future__ import annotations
 
+import base64
 import json
+import re
+import sqlite3
+import uuid
 from collections import Counter
 from pathlib import Path
 from urllib.parse import quote_plus
 
 import streamlit as st
 
-from translator import translate_text, translate_weapon_ability
 
-DATA_FILE = Path(__file__).resolve().parent / "data" / "units.json"
+DB_PATH  = Path(__file__).resolve().parent / "data" / "warhammer_data.db"
+
+_HTML_RE = re.compile(r"<[^>]+>", re.S)
+
+def _sh(text: str) -> str:
+    """Strip HTML tags and collapse whitespace."""
+    return re.sub(r"\s+", " ", _HTML_RE.sub("", text or "")).strip()
+
+
+def _html_to_md(html: str) -> str:
+    """Convert Wahapedia HTML ability description to clean Markdown.
+
+    Processes (in order):
+      1. <span class="kwb">KEYWORD</span>  →  **KEYWORD**
+      2. Other <span> wrappers             →  content only
+      3. <strong>/<b>                      →  **bold**
+      4. <li>content</li>                  →  \\n* content
+      5. <ul>/<ol> containers              →  \\n separator
+      6. <br>                              →  \\n
+      7. <p> blocks                        →  \\n\\n
+      8. All remaining tags stripped
+      9. HTML entities decoded
+     10. Whitespace normalised
+
+    The returned string is safe for st.markdown() without unsafe_allow_html.
+    """
+    if not html or html in ("N/A", ""):
+        return html or ""
+
+    t = html
+
+    # 1. Keyword spans → **KEYWORD**  (must run before generic span strip)
+    t = re.sub(r'<span[^>]+class=["\']kwb["\'][^>]*>(.*?)</span>',
+               r'**\1**', t, flags=re.I | re.S)
+
+    # 2. Strip other span wrappers (keep content)
+    t = re.sub(r'<span[^>]*>(.*?)</span>', r'\1', t, flags=re.I | re.S)
+
+    # 3. Bold / strong → **...**
+    t = re.sub(r'<strong[^>]*>(.*?)</strong>', r'**\1**', t, flags=re.I | re.S)
+    t = re.sub(r'<b[^>]*>(.*?)</b>',          r'**\1**', t, flags=re.I | re.S)
+
+    # 4. List items → bullet points  (strip any residual inner HTML from content)
+    def _li_to_bullet(m: re.Match) -> str:
+        content = re.sub(r"<[^>]+>", "", m.group(1)).strip()
+        return f"\n* {content}"
+    t = re.sub(r'<li[^>]*>(.*?)</li>', _li_to_bullet, t, flags=re.I | re.S)
+
+    # 5. List containers
+    t = re.sub(r'</?[uo]l[^>]*>', '\n', t, flags=re.I)
+
+    # 6. Line breaks
+    t = re.sub(r'<br\s*/?>', '\n', t, flags=re.I)
+
+    # 7. Paragraphs
+    t = re.sub(r'<p[^>]*>',  '',    t, flags=re.I)
+    t = re.sub(r'</p>',      '\n\n', t, flags=re.I)
+
+    # 8. Strip remaining tags
+    t = re.sub(r'<[^>]+>', '', t)
+
+    # 9. HTML entities
+    for ent, ch in [('&nbsp;', '\u00a0'), ('&amp;', '&'), ('&lt;', '<'),
+                    ('&gt;', '>'), ('&#39;', "'"), ('&quot;', '"')]:
+        t = t.replace(ent, ch)
+
+    # 10. Collapse empty bold pairs (e.g. **** from adjacent tags)
+    t = re.sub(r'\*{4,}', '', t)
+
+    # Normalize whitespace
+    t = re.sub(r'[ \t]+',   ' ', t)
+    t = re.sub(r' *\n *',  '\n', t)
+    t = re.sub(r'\n{3,}', '\n\n', t)
+
+    return t.strip()
+
+
 STAT_KEYS = ("M", "T", "SV", "W", "LD", "OC")
 
 # ── colour palette ────────────────────────────────────────────────────────────
@@ -33,6 +112,32 @@ _C_KW_FACT   = "#4a2a6a"
 
 _GLOBAL_CSS = """
 <style>
+/* ══ Screen styles ═══════════════════════════════════════════════════════════ */
+
+/* Wahapedia keyword spans (e.g. INFANTRY, AELDARI) */
+.kwb {
+  font-weight: 700;
+  color: #b8d4ff;
+  letter-spacing: .03em;
+}
+
+/* Rich-text container for Unit Ability descriptions */
+.ab-richtext {
+  font-size: 0.82em;
+  color: #aab;
+  line-height: 1.65;
+  margin-top: 5px;
+  white-space: normal;
+  word-wrap: break-word;
+}
+.ab-richtext ul, .ab-richtext ol {
+  margin: 4px 0 4px 18px;
+  padding: 0;
+}
+.ab-richtext li { margin: 2px 0; }
+.ab-richtext b, .ab-richtext strong { color: #ddeeff; font-weight: 700; }
+.ab-richtext br { display: block; margin: 3px 0; }
+
 /* ══ @media print ════════════════════════════════════════════════════════════ */
 /* W trybie druku Python nie generuje sidebara ani UI — CSS zajmuje się tylko  */
 /* layoutem kart jednostek.                                                    */
@@ -186,6 +291,14 @@ _GLOBAL_CSS = """
     white-space: normal    !important;
     word-wrap:   break-word !important;
   }
+  /* Keyword spans and list formatting inside print ability descriptions */
+  .kwb { font-weight: 700 !important; color: #111 !important; }
+  .pu-ab-desc ul, .pu-ab-desc ol {
+    margin: 3px 0 3px 14px !important;
+    padding: 0 !important;
+  }
+  .pu-ab-desc li { margin: 1px 0 !important; line-height: 1.5 !important; }
+  .pu-ab-desc b, .pu-ab-desc strong { font-weight: 700 !important; }
 
   /* ── 14. Section labels ────────────────────────────────────────────────── */
   .pu-section-label {
@@ -218,12 +331,251 @@ def inject_global_styles() -> None:
 #  Data helpers
 # ═══════════════════════════════════════════════════════════════════════════════
 
-def load_units() -> list[dict]:
-    if not DATA_FILE.exists():
-        from scraper import scrape_and_save
-        scrape_and_save()
-    with DATA_FILE.open(encoding="utf-8") as f:
-        return json.load(f)["units"]
+@st.cache_data(show_spinner=False)
+def load_factions_from_db(cache_buster: str = "") -> list[dict]:
+    """Return all factions as list[{id, name}] sorted by name."""
+    con = sqlite3.connect(DB_PATH)
+    con.row_factory = sqlite3.Row
+    rows = con.execute("SELECT id, name FROM factions ORDER BY name").fetchall()
+    con.close()
+    return [{"id": r["id"], "name": r["name"]} for r in rows]
+
+
+@st.cache_data(show_spinner=False)
+def load_units_from_db(faction_id: str, cache_buster: str = "") -> list[dict]:
+    """Load all non-virtual datasheets for *faction_id* from SQLite."""
+    con = sqlite3.connect(DB_PATH)
+    con.row_factory = sqlite3.Row
+
+    f_row = con.execute("SELECT name FROM factions WHERE id=?", (faction_id,)).fetchone()
+    faction_name: str = f_row["name"] if f_row else faction_id
+
+    sheets = con.execute(
+        "SELECT * FROM datasheets "
+        "WHERE faction_id=? AND COALESCE(virtual,'false')!='true' "
+        "ORDER BY name",
+        (faction_id,),
+    ).fetchall()
+
+    if not sheets:
+        con.close()
+        return []
+
+    all_ids = [s["id"] for s in sheets]
+    ph = ",".join("?" * len(all_ids))
+
+    def _group(rows: list, key: str = "datasheet_id") -> dict:
+        d: dict = {}
+        for r in rows:
+            d.setdefault(r[key], []).append(dict(r))
+        return d
+
+    models_by   = _group(con.execute(f"SELECT * FROM datasheets_models WHERE datasheet_id IN ({ph}) ORDER BY datasheet_id, CAST(line AS INTEGER)", all_ids).fetchall())
+    wargear_by  = _group(con.execute(f"SELECT * FROM datasheets_wargear WHERE datasheet_id IN ({ph}) ORDER BY datasheet_id, CAST(line AS INTEGER), CAST(line_in_wargear AS INTEGER)", all_ids).fetchall())
+    costs_by    = _group(con.execute(f"SELECT * FROM datasheets_models_cost WHERE datasheet_id IN ({ph}) ORDER BY datasheet_id, CAST(line AS INTEGER)", all_ids).fetchall())
+    comp_by     = _group(con.execute(f"SELECT * FROM datasheets_unit_composition WHERE datasheet_id IN ({ph}) ORDER BY datasheet_id, CAST(line AS INTEGER)", all_ids).fetchall())
+    opts_by     = _group(con.execute(f"SELECT * FROM datasheets_options WHERE datasheet_id IN ({ph}) ORDER BY datasheet_id, CAST(line AS INTEGER)", all_ids).fetchall())
+    abilities_by = _group(con.execute(f"SELECT * FROM datasheets_abilities WHERE datasheet_id IN ({ph}) ORDER BY datasheet_id, CAST(line AS INTEGER)", all_ids).fetchall())
+    keywords_by = _group(con.execute(f"SELECT * FROM datasheets_keywords WHERE datasheet_id IN ({ph})", all_ids).fetchall())
+
+    ab_lookup = {
+        r["id"]: dict(r)
+        for r in con.execute("SELECT id, name, faction_id, description FROM abilities").fetchall()
+    }
+    all_ds_names = {r["id"]: r["name"] for r in con.execute("SELECT id, name FROM datasheets").fetchall()}
+
+    # leader_id → list of attached unit names
+    leaders_for: dict[str, list[str]] = {}
+    for r in con.execute(
+        f"SELECT leader_id, attached_id FROM datasheets_leader WHERE leader_id IN ({ph})", all_ids
+    ).fetchall():
+        leaders_for.setdefault(r["leader_id"], []).append(
+            all_ds_names.get(r["attached_id"], r["attached_id"])
+        )
+
+    con.close()
+
+    return [
+        _build_unit(
+            dict(sheet), faction_name,
+            models_by.get(sheet["id"], []),
+            wargear_by.get(sheet["id"], []),
+            costs_by.get(sheet["id"], []),
+            comp_by.get(sheet["id"], []),
+            opts_by.get(sheet["id"], []),
+            abilities_by.get(sheet["id"], []),
+            keywords_by.get(sheet["id"], []),
+            leaders_for.get(sheet["id"]),
+            ab_lookup,
+        )
+        for sheet in sheets
+    ]
+
+
+def _build_unit(
+    sheet: dict,
+    faction_name: str,
+    models: list[dict],
+    wargear: list[dict],
+    costs: list[dict],
+    comp: list[dict],
+    opts: list[dict],
+    raw_abilities: list[dict],
+    keywords: list[dict],
+    leader_targets: list[str] | None,
+    ab_lookup: dict[str, dict],
+) -> dict:
+    uid = sheet["id"]
+
+    # ── Stats from first model ─────────────────────────────────────────────
+    stats = {k: "—" for k in ("M", "T", "SV", "W", "LD", "OC")}
+    inv_save: str | None = None
+    base_size: str | None = None
+    if models:
+        m = models[0]
+        stats.update({
+            "M":  m.get("M")  or "—",
+            "T":  m.get("T")  or "—",
+            "SV": m.get("Sv") or "—",
+            "W":  m.get("W")  or "—",
+            "LD": m.get("Ld") or "—",
+            "OC": m.get("OC") or "—",
+        })
+        inv_save  = m.get("inv_sv")  or None
+        base_size = m.get("base_size") or None
+
+    # ── Weapons ───────────────────────────────────────────────────────────
+    # Deduplication is kept per-category so that a weapon with the same name
+    # can legally appear in both Ranged and Melee tables (e.g. "Hand of Dominion"
+    # on Roboute Guilliman).
+    ranged_weapons: list[dict] = []
+    melee_weapons:  list[dict] = []
+    seen_ranged: set[str] = set()
+    seen_melee:  set[str] = set()
+    for wg in wargear:
+        name = (wg.get("name") or "").strip()
+        if not name:
+            continue
+        ab_list = [a.strip() for a in (wg.get("description") or "").split(",") if a.strip()]
+        entry: dict = {
+            "name":  name,
+            "range": wg.get("range") or "—",
+            "A":     wg.get("A")     or "—",
+            "S":     wg.get("S")     or "—",
+            "AP":    wg.get("AP")    or "—",
+            "D":     wg.get("D")     or "—",
+            "abilities": ab_list,
+        }
+        if (wg.get("type") or "").strip().lower() == "ranged":
+            if name not in seen_ranged:
+                seen_ranged.add(name)
+                entry["BS"] = wg.get("BS_WS") or "—"
+                ranged_weapons.append(entry)
+        else:
+            if name not in seen_melee:
+                seen_melee.add(name)
+                entry["WS"] = wg.get("BS_WS") or "—"
+                melee_weapons.append(entry)
+
+    # ── Points costs ──────────────────────────────────────────────────────
+    points_costs: list[dict] = []
+    for c in costs:
+        try:
+            pts = int(c.get("cost") or 0)
+        except (ValueError, TypeError):
+            pts = 0
+        points_costs.append({"models": c.get("description", ""), "points": pts})
+    cheapest: int | None = min((c["points"] for c in points_costs), default=None)
+
+    # ── Composition text ──────────────────────────────────────────────────
+    comp_desc = " ".join(c.get("description", "") for c in comp).strip() or None
+    composition = {"description": comp_desc, "costs": points_costs} if (comp_desc or points_costs) else None
+
+    # ── Wargear options (rules text, HTML stripped) ───────────────────────
+    opt_parts = [_sh(o.get("description", "")) for o in opts if o.get("description")]
+    wargear_rules: str | None = " | ".join(p for p in opt_parts if p) or None
+
+    # ── Available weapons list ────────────────────────────────────────────
+    available_weapons = sorted({(wg.get("name") or "").strip() for wg in wargear if wg.get("name")})
+
+    # ── Abilities ─────────────────────────────────────────────────────────
+    # Classification (in order of precedence):
+    #   Core    — type == "Core" in datasheets_abilities  (reliable DB tag)
+    #   Faction — type == "Faction"  OR  shared Ability has faction_id set
+    #             (faction_id in Abilities.csv → faction-wide rule)
+    #   Unit    — everything else (Datasheet, Wargear, Wargear profile, …)
+    #
+    # Parameters (e.g. "D3" / "2") from the parameter column are appended to
+    # the name so "Deadly Demise D3" and "Firing Deck 2" display correctly.
+    abilities_list: list[dict] = []
+    for ab in raw_abilities:
+        ab_id = (ab.get("ability_id") or "").strip()
+        name  = (ab.get("name")        or "").strip()
+        desc  = (ab.get("description") or "").strip()
+        param = (ab.get("parameter")   or "").strip()
+        atype = (ab.get("type")        or "Datasheet").strip()
+
+        if ab_id and ab_id in ab_lookup:
+            shared = ab_lookup[ab_id]
+            if not name:
+                name = (shared.get("name") or "").strip()
+            if not desc:
+                desc = (shared.get("description") or "").strip()
+            # Shared ability tagged with a faction_id → faction-wide rule
+            if atype != "Core" and (shared.get("faction_id") or "").strip():
+                atype = "Faction"
+
+        if not name:
+            continue
+
+        # Append numeric/string parameter to name (e.g. "Firing Deck 2", "Deadly Demise D3")
+        if param:
+            name = f"{name} {param}"
+
+        # Map to one of three display categories; anything unrecognised → Unit
+        if atype == "Core":
+            mapped = "Core"
+        elif atype == "Faction":
+            mapped = "Faction"
+        else:
+            mapped = "Unit"
+
+        # Core / Faction: only the name is shown → description not needed.
+        # Unit: preserve raw HTML from Wahapedia so <ul>/<li>/<b>/<span> render.
+        stored_desc = desc if mapped == "Unit" else ""
+
+        abilities_list.append({
+            "name":        _sh(name),
+            "type":        mapped,    # display bucket: Core / Faction / Unit
+            "subtype":     atype,     # original DB type: Datasheet, Primarch, …
+            "description": stored_desc,
+        })
+
+    # ── Keywords ──────────────────────────────────────────────────────────
+    unit_kws    = [k["keyword"] for k in keywords if k.get("is_faction_keyword", "false").lower() != "true" and k.get("keyword")]
+    faction_kws = [k["keyword"] for k in keywords if k.get("is_faction_keyword", "false").lower() == "true"  and k.get("keyword")]
+
+    return {
+        "id":                uid,
+        "name":              sheet["name"],
+        "faction":           faction_name,
+        "keywords":          unit_kws,
+        "faction_keywords":  faction_kws,
+        "points":            cheapest,
+        "points_costs":      points_costs,
+        "stats":             stats,
+        "invulnerable_save": inv_save,
+        "ranged_weapons":    ranged_weapons,
+        "melee_weapons":     melee_weapons,
+        "abilities":         abilities_list,
+        "leader":            leader_targets,
+        "transport_capacity": sheet.get("transport") or None,
+        "composition":       composition,
+        "wargear_rules":     wargear_rules,
+        "available_weapons": available_weapons,
+        "base_size":         base_size,
+        "notes":             None,
+    }
 
 
 def init_session_state() -> None:
@@ -231,10 +583,35 @@ def init_session_state() -> None:
         st.session_state.roster = []
     if "selected_unit" not in st.session_state:
         st.session_state.selected_unit = None
+    if "selected_instance" not in st.session_state:
+        st.session_state.selected_instance = None   # instance_id of the selected roster entry
+    if "_roster_normalized" not in st.session_state:
+        st.session_state._roster_normalized = False
+    if "_roster_seq" not in st.session_state:
+        # Initialise above any existing instance_ids so imports never cause collisions
+        existing_ids = [
+            e["instance_id"] for e in st.session_state.get("roster", [])
+            if isinstance(e.get("instance_id"), int)
+        ]
+        st.session_state._roster_seq = max(existing_ids, default=0)
     if "warlord_id" not in st.session_state:
         st.session_state.warlord_id = None
     if "print_mode" not in st.session_state:
         st.session_state.print_mode = False
+    if "ally_units" not in st.session_state:
+        st.session_state.ally_units = {}         # uid → unit dict for non-primary-faction units
+    if "selected_faction" not in st.session_state:
+        st.session_state.selected_faction = None
+
+
+def _normalize_roster_seq() -> None:
+    """Assign fresh UUID instance_ids to any roster entry that is missing one."""
+    for entry in st.session_state.roster:
+        if not entry.get("instance_id"):
+            entry["instance_id"] = uuid.uuid4().hex
+        # Strip HTML that may be present in models from older exports
+        if entry.get("models"):
+            entry["models"] = re.sub(r"<[^>]+>", "", entry["models"])
 
 
 def units_by_id(units: list[dict]) -> dict[str, dict]:
@@ -275,6 +652,51 @@ def extract_transport_units(text: str, name_to_id: dict[str, str]) -> list[tuple
 def roster_total_points(roster: list[dict], _lookup: dict | None = None) -> int:
     """Sum points from roster entries.  Each entry: {"uid": str, "points": int, "models": str}."""
     return sum(e.get("points", 0) for e in roster if isinstance(e, dict))
+
+
+def _filter_weapons(
+    weapons: list[dict],
+    selected_weapons: dict[str, int] | None,
+) -> list[dict]:
+    """Return weapons whose names are in selected_weapons (keyed by name).
+
+    Falls back to all weapons when selected_weapons is None or empty so that
+    a card is never accidentally left blank.
+    """
+    if not selected_weapons:
+        return weapons
+    filtered = [w for w in weapons if w.get("name") in selected_weapons]
+    return filtered if filtered else weapons
+
+
+def _get_instance_weapons(
+    roster: list[dict],
+    instance_id: int | None,
+) -> dict[str, int] | None:
+    """Return selected_weapons dict for one specific roster instance.
+
+    Returns None (= show all) when instance not found or has no selection.
+    """
+    if instance_id is None:
+        return None
+    for e in roster:
+        if e.get("instance_id") == instance_id:
+            sw = e.get("selected_weapons") or {}
+            return sw if sw else None
+    return None
+
+
+def _union_selected_weapons(roster: list[dict], uid: str) -> dict[str, int] | None:
+    """Merge selected_weapons from ALL entries for uid — used by the print view.
+
+    Returns None (= show all) when no entry has a non-empty selection.
+    """
+    merged: dict[str, int] = {}
+    for e in roster:
+        if e["uid"] == uid:
+            for wname, qty in (e.get("selected_weapons") or {}).items():
+                merged[wname] = merged.get(wname, 0) + qty
+    return merged if merged else None
 
 
 # ═══════════════════════════════════════════════════════════════════════════════
@@ -321,7 +743,11 @@ _TD_STAT   = _TD_BASE + ' text-align:center; white-space:nowrap;'
 _TD_RULES  = _TD_BASE + ' white-space:normal; word-wrap:break-word; color:#aac; max-width:260px;'
 
 
-def render_weapons_html(weapons: list[dict], melee: bool = False) -> str:
+def render_weapons_html(
+    weapons: list[dict],
+    melee: bool = False,
+    quantities: dict[str, int] | None = None,
+) -> str:
     if not weapons:
         return ""
     skill = "WS" if melee else "BS"
@@ -331,9 +757,17 @@ def render_weapons_html(weapons: list[dict], melee: bool = False) -> str:
     rows = ""
     for w in weapons:
         raw_abilities = w.get("abilities", [])
-        rules = ", ".join(translate_weapon_ability(a) for a in raw_abilities) if raw_abilities else "—"
+        rules = ", ".join(raw_abilities) if raw_abilities else "—"
+        wname = w.get("name", "—")
+        if quantities is not None and isinstance(quantities, dict):
+            qty = quantities.get(wname, 0)
+            if qty <= 0:
+                continue
+            display_name = f"{qty}× {wname}"
+        else:
+            display_name = wname
         cells = [
-            (w.get("name",  "—"), _TD_NAME),
+            (display_name, _TD_NAME),
             (w.get("range", "—"), _TD_STAT),
             (w.get("A",     "—"), _TD_STAT),
             (w.get(skill,   "—"), _TD_STAT),
@@ -364,30 +798,128 @@ _AB_TYPE_CFG = {
 
 
 def render_abilities_html(abilities: list[dict]) -> str:
+    """Return compact HTML rows for Core and Faction abilities only.
+
+    Unit abilities are rendered separately via _render_unit_abilities_st()
+    so that block-level Wahapedia HTML (<ul>, <li>, <b>) renders correctly
+    in Streamlit — block elements break when embedded in a single large
+    st.markdown string.
+    """
     if not abilities:
         return ""
-    blocks = []
-    for ab in abilities:
-        ab_type = ab.get("type", "Unit")
-        name    = ab.get("name", "—")
-        desc    = ab.get("description", "")
-        color, bg = _AB_TYPE_CFG.get(ab_type, ("#888", "#1a1a1a"))
 
-        badge = _ability_badge(ab_type, color)
-        desc_html = ""
-        if desc and desc not in ("N/A", ""):
-            translated = translate_text(desc)
-            desc_html = (
-                f'<div style="font-size:0.82em; color:#aab; margin-top:4px; '
-                f'white-space:normal; word-wrap:break-word; line-height:1.6;">{translated}</div>'
-            )
-        blocks.append(
-            f'<div style="padding:8px 12px; margin-bottom:4px; border-radius:6px; '
-            f'background:{bg}; border-left:3px solid {color}66;">'
-            f'<div style="font-weight:600; font-size:0.88em; color:#dde;">{badge}{name}</div>'
-            f'{desc_html}</div>'
+    core_abs    = [ab for ab in abilities if ab.get("type") == "Core"]
+    faction_abs = [ab for ab in abilities if ab.get("type") == "Faction"]
+
+    def _label_row(label: str, color: str, bg: str, names: list[str]) -> str:
+        return (
+            f'<div style="padding:4px 12px; margin-bottom:3px; border-radius:5px; '
+            f'background:{bg}; border-left:3px solid {color}99; font-size:0.84em; '
+            f'line-height:1.7;">'
+            f'<span style="font-weight:700; color:{color}; letter-spacing:.06em; '
+            f'margin-right:8px;">{label}</span>'
+            f'<span style="color:#ccd;">{", ".join(names)}</span>'
+            f'</div>'
         )
+
+    blocks: list[str] = []
+    if core_abs:
+        blocks.append(_label_row("CORE", _AB_TYPE_CFG["Core"][0], "#1e1528",
+                                 [ab["name"] for ab in core_abs]))
+    if faction_abs:
+        blocks.append(_label_row("FACTION", _AB_TYPE_CFG["Faction"][0], "#111d28",
+                                 [ab["name"] for ab in faction_abs]))
     return "\n".join(blocks)
+
+
+# Regex that detects a "parent" ability introducing selectable sub-options.
+# Matches phrases like "select one of the following", "choose up to two", etc.
+# Matches "select one/two/up to two/choose up to 3/the following abilities/…"
+# The original bug: "up to \d+" only matched digits; "up to two" uses a word.
+_CHOOSE_RE = re.compile(
+    r'\b(select|choose)\s+(up\s+to\s+)?(one|two|three|four|five|\d+)\b'
+    r'|the\s+following\s+(effects?|abilities|benefits?|relics?|boons?|prayers?)',
+    re.I,
+)
+
+
+def _clean_html_to_md(text: str) -> str:
+    """Convert Wahapedia HTML to plain Markdown (used in both screen and print)."""
+    cleaned = (
+        str(text)
+        .replace("<br>",   "\n\n").replace("<br/>",  "\n\n").replace("<br />", "\n\n")
+        .replace("<b>",    "**").replace("</b>",      "**")
+        .replace("<strong>", "**").replace("</strong>", "**")
+        .replace("<ul>",   "\n").replace("</ul>",    "\n")
+        .replace("<li>",   "* ").replace("</li>",    "\n")
+    )
+    # Remove any remaining HTML tags (e.g. <span class="kwb">, </span>)
+    return re.sub(r'<[^>]+>', '', cleaned)
+
+
+def _render_unit_abilities_st(abilities: list[dict]) -> None:
+    """Render standard Unit abilities (non-Primarch) in the Abilities column.
+
+    Primarch selectable-option abilities are handled separately by
+    _render_primarch_box_st(), which places them below the weapons tables.
+    """
+    unit_abs = [ab for ab in abilities if ab.get("type") not in ("Core", "Faction")]
+    standard = [ab for ab in unit_abs if ab.get("subtype") != "Primarch"]
+    if not standard:
+        return
+
+    for ab in standard:
+        name        = ab.get("name", "—")
+        description = ab.get("description", "")
+
+        cleaned_desc = _clean_html_to_md(description)
+
+        badge_html = f'''
+<div style="background-color: rgba(25, 135, 84, 0.15); padding: 6px 10px; border-radius: 6px; display: flex; align-items: center; margin-bottom: 8px;">
+    <span style="background-color: #198754; color: white; padding: 2px 8px; border-radius: 12px; font-size: 0.85em; font-weight: bold; margin-right: 10px;">UNIT</span>
+    <span style="color: white; font-weight: bold; font-size: 1.1em;">{name}:</span>
+</div>
+'''
+        st.markdown(badge_html, unsafe_allow_html=True)
+        st.markdown(cleaned_desc)
+        st.divider()
+
+
+def _render_primarch_box_st(abilities: list[dict]) -> None:
+    """Render Primarch selectable-option abilities below the weapons tables.
+
+    This box is intentionally placed outside the Abilities column so that
+    the relics / aura choices (Triumph of Saint Katherine, Roboute Guilliman)
+    appear after all weapon tables — mirroring the original Wahapedia card layout.
+    """
+    unit_abs = [ab for ab in abilities if ab.get("type") not in ("Core", "Faction")]
+    primarch = [ab for ab in unit_abs if ab.get("subtype") == "Primarch"]
+    if not primarch:
+        return
+
+    standard = [ab for ab in unit_abs if ab.get("subtype") != "Primarch"]
+    parent: dict | None = None
+    for ab in standard:
+        if _CHOOSE_RE.search(ab.get("description", "")):
+            parent = ab
+            break
+
+    parent_label = (parent.get("name") if parent else "Options").upper()
+    st.markdown(
+        f'<div style="background:#5a1a1a; color:#f5c6c6; '
+        f'padding:5px 14px; font-weight:700; letter-spacing:.12em; '
+        f'font-size:0.78em; text-transform:uppercase; '
+        f'border-left:4px solid #c0392b; margin-top:10px;">'
+        f'⚔ {parent_label}</div>',
+        unsafe_allow_html=True,
+    )
+    with st.container(border=True):
+        for child in primarch:
+            name = child.get("name", "—")
+            desc = child.get("description", "")
+            cleaned_desc = _clean_html_to_md(desc)
+            st.markdown(f"**{name}:** {cleaned_desc}")
+            st.write("")
 
 
 # ── Points costs table ────────────────────────────────────────────────────────
@@ -445,14 +977,24 @@ def render_keywords_html(unit_kws: list[str], faction_kws: list[str]) -> str:
 #  Datasheet renderer
 # ═══════════════════════════════════════════════════════════════════════════════
 
-def render_datasheet(unit: dict, name_to_id: dict[str, str], count: int = 1) -> None:
+def render_datasheet(
+    unit: dict,
+    name_to_id: dict[str, str],
+    count: int = 1,
+    selected_weapons: dict[str, int] | None = None,
+    instance_id: str | int | None = None,
+) -> None:
+    # Stable per-call key suffix — callers pass their own instance_id so
+    # Streamlit widget state is preserved across reruns without collisions.
+    _rk = str(instance_id) if instance_id is not None else "preview"
+
     # ── Unit name + meta ──────────────────────────────────────────────────────
     display_name = f"{unit['name']} (x{count})" if count > 1 else unit["name"]
     name_col, pts_col = st.columns([4, 1])
     with name_col:
         st.subheader(display_name)
         base = unit.get("base_size")
-        caption_parts = [f"**Faction:** {unit.get('faction', '—')}"]
+        caption_parts = [f"**Faction:** {re.sub(r'<[^>]+>', '', unit.get('faction', '—') or '—')}"]
         if base:
             caption_parts.append(f"**Base:** {base}")
         st.caption("  ·  ".join(caption_parts))
@@ -486,8 +1028,8 @@ def render_datasheet(unit: dict, name_to_id: dict[str, str], count: int = 1) -> 
     st.markdown("---")
 
     # ── Weapons + Abilities (two-column layout) ───────────────────────────────
-    ranged = unit.get("ranged_weapons", [])
-    melee  = unit.get("melee_weapons",  [])
+    ranged    = _filter_weapons(unit.get("ranged_weapons", []), selected_weapons)
+    melee     = _filter_weapons(unit.get("melee_weapons",  []), selected_weapons)
     abilities = unit.get("abilities", [])
 
     if ranged or melee:
@@ -495,12 +1037,12 @@ def render_datasheet(unit: dict, name_to_id: dict[str, str], count: int = 1) -> 
         with wep_col:
             if ranged:
                 st.markdown(
-                    _section_label("Ranged Weapons") + render_weapons_html(ranged),
+                    _section_label("Ranged Weapons") + render_weapons_html(ranged, quantities=selected_weapons),
                     unsafe_allow_html=True,
                 )
             if melee:
                 st.markdown(
-                    _section_label("Melee Weapons") + render_weapons_html(melee, melee=True),
+                    _section_label("Melee Weapons") + render_weapons_html(melee, melee=True, quantities=selected_weapons),
                     unsafe_allow_html=True,
                 )
         with ab_col:
@@ -509,6 +1051,10 @@ def render_datasheet(unit: dict, name_to_id: dict[str, str], count: int = 1) -> 
                     _section_label("Abilities") + render_abilities_html(abilities),
                     unsafe_allow_html=True,
                 )
+                _render_unit_abilities_st(abilities)
+        # Primarch selectable-options box — placed below both columns
+        if abilities:
+            _render_primarch_box_st(abilities)
     else:
         # Units with no weapons (psykers, some characters) — abilities full-width
         if abilities:
@@ -516,6 +1062,8 @@ def render_datasheet(unit: dict, name_to_id: dict[str, str], count: int = 1) -> 
                 _section_label("Abilities") + render_abilities_html(abilities),
                 unsafe_allow_html=True,
             )
+            _render_unit_abilities_st(abilities)
+            _render_primarch_box_st(abilities)
 
     # ── Leader & Transport ────────────────────────────────────────────────────
     leader    = unit.get("leader")
@@ -532,12 +1080,15 @@ def render_datasheet(unit: dict, name_to_id: dict[str, str], count: int = 1) -> 
             container = l_col if l_col else st.container()
             with container:
                 st.markdown(_section_label("Leader — Attached Units"), unsafe_allow_html=True)
-                for attached in leader:
-                    uid = find_unit_id(attached, name_to_id)
+                for _li, attached in enumerate(leader):
+                    # Use EXACT name lookup only — generic keywords such as
+                    # "IMPERIUM BATTLELINE INFANTRY" must NOT produce a button
+                    # via the fuzzy substring fallback in find_unit_id.
+                    uid = name_to_id.get(attached.strip().lower())
                     if uid:
                         if st.button(
                             f"▶ {attached}",
-                            key=f"leader__{unit['id']}__{uid}",
+                            key=f"leader__{unit['id']}__{uid}__{_rk}__{_li}",
                             use_container_width=True,
                         ):
                             st.session_state.selected_unit = uid
@@ -573,7 +1124,7 @@ def render_datasheet(unit: dict, name_to_id: dict[str, str], count: int = 1) -> 
                         with col:
                             if st.button(
                                 display,
-                                key=f"transport__{unit['id']}__{uid}",
+                                key=f"transport__{unit['id']}__{uid}__{_rk}",
                                 use_container_width=True,
                             ):
                                 st.session_state.selected_unit = uid
@@ -630,7 +1181,11 @@ _AB_PRINT_CLASS = {"Core": "pu-ab-core", "Faction": "pu-ab-faction", "Unit": "pu
 _AB_PRINT_COLOR = {"Core": "#7700cc",    "Faction": "#0066aa",        "Unit": "#226622"}
 
 
-def _weapons_table_print(weapons: list[dict], melee: bool = False) -> str:
+def _weapons_table_print(
+    weapons: list[dict],
+    melee: bool = False,
+    quantities: dict[str, int] | None = None,
+) -> str:
     if not weapons:
         return ""
     skill = "WS" if melee else "BS"
@@ -644,9 +1199,17 @@ def _weapons_table_print(weapons: list[dict], melee: bool = False) -> str:
     rows = ""
     for w in weapons:
         raw_abs = w.get("abilities", [])
-        rules = ", ".join(translate_weapon_ability(a) for a in raw_abs) if raw_abs else "—"
+        rules = ", ".join(raw_abs) if raw_abs else "—"
+        wname = w.get("name", "—")
+        if quantities is not None and isinstance(quantities, dict):
+            qty = quantities.get(wname, 0)
+            if qty <= 0:
+                continue
+            display_name = f"{qty}× {wname}"
+        else:
+            display_name = wname
         cells = [
-            (w.get("name",  "—"), "pu-td-name"),
+            (display_name, "pu-td-name"),
             (w.get("range", "—"), "pu-td-stat"),
             (w.get("A",     "—"), "pu-td-stat"),
             (w.get(skill,   "—"), "pu-td-stat"),
@@ -673,7 +1236,12 @@ def _section_label_print(title: str) -> str:
     return f'<div class="pu-section-label">{title}</div>'
 
 
-def _render_unit_print_html(unit: dict, warlord_id: str | None = None, count: int = 1) -> str:
+def _render_unit_print_html(
+    unit: dict,
+    warlord_id: str | None = None,
+    count: int = 1,
+    selected_weapons: dict[str, int] | None = None,
+) -> str:
     """Return a self-contained, print-ready HTML block for one unit card."""
 
     uid      = unit.get("id", "")
@@ -734,20 +1302,62 @@ def _render_unit_print_html(unit: dict, warlord_id: str | None = None, count: in
     )
 
     # ── Weapons ───────────────────────────────────────────────────────────────
-    ranged = unit.get("ranged_weapons", [])
-    melee  = unit.get("melee_weapons",  [])
+    ranged = _filter_weapons(unit.get("ranged_weapons", []), selected_weapons)
+    melee  = _filter_weapons(unit.get("melee_weapons",  []), selected_weapons)
     weapons_html = ""
     if ranged:
-        weapons_html += _section_label_print("Ranged Weapons") + _weapons_table_print(ranged)
+        weapons_html += _section_label_print("Ranged Weapons") + _weapons_table_print(ranged, quantities=selected_weapons)
     if melee:
-        weapons_html += _section_label_print("Melee Weapons") + _weapons_table_print(melee, melee=True)
+        weapons_html += _section_label_print("Melee Weapons") + _weapons_table_print(melee, melee=True, quantities=selected_weapons)
 
     # ── Abilities ─────────────────────────────────────────────────────────────
     abilities      = unit.get("abilities", [])
     abilities_html = ""
+    primarch_html  = ""   # built inside the abilities block, placed after pu-body
     if abilities:
         abilities_html = _section_label_print("Abilities")
-        for ab in abilities:
+
+        core_abs    = [ab for ab in abilities if ab.get("type") == "Core"]
+        faction_abs = [ab for ab in abilities if ab.get("type") == "Faction"]
+        unit_abs    = [ab for ab in abilities if ab.get("type") not in ("Core", "Faction")]
+
+        def _print_label_row(label: str, color: str, names: list[str]) -> str:
+            """Compact labeled row for print: LABEL  name1, name2"""
+            return (
+                f'<div class="pu-inner" style="padding:3px 8px; margin-bottom:3px; '
+                f'border-left:2px solid {color}; background:{color}10;">'
+                f'<span style="font-size:6.5pt; font-weight:700; color:{color}; '
+                f'letter-spacing:.07em; margin-right:7px;">{label}</span>'
+                f'<span style="font-size:8pt; color:#222;">{", ".join(names)}</span>'
+                f'</div>'
+            )
+
+        if core_abs:
+            abilities_html += _print_label_row(
+                "CORE", _AB_PRINT_COLOR["Core"], [ab["name"] for ab in core_abs]
+            )
+
+        if faction_abs:
+            abilities_html += _print_label_row(
+                "FACTION", _AB_PRINT_COLOR["Faction"], [ab["name"] for ab in faction_abs]
+            )
+
+        # Unit / Wargear abilities — parent-child grouping mirrors the screen view.
+        # type="Primarch" abilities are selectable sub-options; they are rendered
+        # in a visually distinct block immediately below their parent ability.
+        primarch_abs = [ab for ab in unit_abs if ab.get("subtype") == "Primarch"]
+        standard_abs = [ab for ab in unit_abs if ab.get("subtype") != "Primarch"]
+
+        # Find parent: first standard ability whose description mentions "select/choose"
+        parent_ab: dict | None = None
+        if primarch_abs:
+            for ab in standard_abs:
+                if _CHOOSE_RE.search(ab.get("description", "")):
+                    parent_ab = ab
+                    break
+
+        def _print_ability_block(ab: dict) -> str:
+            """Return HTML block for one Unit ability (name + description)."""
             ab_type = ab.get("type", "Unit")
             ab_name = ab.get("name", "—")
             ab_desc = ab.get("description", "")
@@ -758,16 +1368,48 @@ def _render_unit_print_html(unit: dict, warlord_id: str | None = None, count: in
                 f'padding:1px 4px; border-radius:3px; margin-right:4px; '
                 f'vertical-align:middle; font-weight:700;">{ab_type.upper()}</span>'
             )
-            desc_part = ""
-            if ab_desc and ab_desc not in ("N/A", ""):
-                desc_part = (
-                    f'<div class="pu-ab-desc">{translate_text(ab_desc)}</div>'
-                )
-            abilities_html += (
+            desc_part = (
+                f'<div class="pu-ab-desc">{ab_desc}</div>'
+                if ab_desc and ab_desc not in ("N/A", "") else ""
+            )
+            return (
                 f'<div class="pu-inner pu-ability {cls}">'
                 f'<div style="font-weight:700; font-size:8.5pt; color:#111; '
                 f'word-wrap:break-word;">{badge}{ab_name}</div>'
                 f'{desc_part}</div>'
+            )
+
+        for ab in standard_abs:
+            abilities_html += _print_ability_block(ab)
+
+        # Primarch children — built separately, placed after pu-body (below weapons)
+        primarch_html = ""
+        if primarch_abs:
+            p_label = (parent_ab.get("name") if parent_ab else "Options").upper()
+            ch_html = ""
+            for child in primarch_abs:
+                c_name = child.get("name", "—")
+                c_desc = _clean_html_to_md(child.get("description", ""))
+                c_desc_part = (
+                    f'<div style="font-size:8pt; color:#333; margin:2px 0 2px 10px; '
+                    f'line-height:1.5; white-space:pre-wrap;">{c_desc}</div>'
+                    if c_desc and c_desc not in ("N/A", "") else ""
+                )
+                ch_html += (
+                    f'<div style="font-weight:700; font-size:8.5pt; color:#111; '
+                    f'margin-top:5px; padding-top:4px; border-top:1px solid #e8c8c8;">'
+                    f'<span style="color:#8b0000;">▸</span> {c_name}</div>'
+                    f'{c_desc_part}'
+                )
+            primarch_html = (
+                f'<div style="border-left:3px solid #8b0000; background:#fff5f5; '
+                f'padding:5px 10px 7px 12px; margin:6px 0 4px 0; '
+                f'page-break-inside:avoid;">'
+                f'<div style="font-size:7pt; font-weight:700; color:#8b0000; '
+                f'letter-spacing:.09em; margin-bottom:3px; text-transform:uppercase;">'
+                f'⚔ {p_label}</div>'
+                f'{ch_html}'
+                f'</div>'
             )
 
     # ── Leader / Transport ────────────────────────────────────────────────────
@@ -832,6 +1474,7 @@ def _render_unit_print_html(unit: dict, warlord_id: str | None = None, count: in
         f'<div class="pu-col-weapons">{weapons_html}</div>'
         f'<div class="pu-col-abilities">{abilities_html}</div>'
         f'</div>'
+        f'{primarch_html}'
         f'{extra_html}{comp_html}{kw_html}'
         f'</div>'
     )
@@ -915,15 +1558,19 @@ def render_print_section(
         f'</div>'
     )
 
-    seen_cards: set[str] = set()
+    # One card per roster instance — preserves per-instance weapon configuration
     unit_cards_parts: list[str] = []
     for entry in valid:
         uid = entry["uid"]
-        if uid in seen_cards:
-            continue
-        seen_cards.add(uid)
+        sw = entry.get("selected_weapons")
+        instance_weapons = sw if isinstance(sw, dict) and sw else None
         unit_cards_parts.append(
-            _render_unit_print_html(lookup[uid], warlord_id, count=uid_counts[uid])
+            _render_unit_print_html(
+                lookup[uid],
+                warlord_id,
+                count=1,
+                selected_weapons=instance_weapons,
+            )
         )
     unit_cards = "".join(unit_cards_parts)
 
@@ -948,7 +1595,7 @@ def render_sidebar(roster: list[dict], lookup: dict[str, dict]) -> None:
             if not unit:
                 continue
             pts    = entry.get("points", "?")
-            models = entry.get("models", "")
+            models = re.sub(r"<[^>]+>", "", entry.get("models", "") or "")
             name   = unit["name"]
             if models:
                 label = f"{name} ({models})  —  {pts} pts"
@@ -957,16 +1604,29 @@ def render_sidebar(roster: list[dict], lookup: dict[str, dict]) -> None:
             else:
                 label = name
 
+            # Use instance_id (UUID hex str or legacy int) when present;
+            # fall back to positional key that can't collide with real IDs.
+            raw_iid = entry.get("instance_id")
+            inst_id = raw_iid if raw_iid is not None else f"_idx_{index}"
             col_name, col_remove = st.sidebar.columns([3, 1])
             with col_name:
-                if st.button(label, key=f"select_{unit_id}_{index}", use_container_width=True):
-                    st.session_state.selected_unit = unit_id
+                if st.button(label, key=f"select_{inst_id}", use_container_width=True):
+                    st.session_state.selected_unit     = unit_id
+                    st.session_state.selected_instance = inst_id
                     st.rerun()
             with col_remove:
-                if st.button("✕", key=f"remove_{unit_id}_{index}"):
+                if st.button("✕", key=f"remove_{inst_id}"):
                     roster.pop(index)
-                    if st.session_state.selected_unit == unit_id:
-                        st.session_state.selected_unit = roster[-1]["uid"] if roster else None
+                    if st.session_state.selected_instance == inst_id:
+                        if roster:
+                            last     = roster[-1]
+                            last_iid = last.get("instance_id")
+                            last_iid = last_iid if last_iid is not None else f"_idx_{len(roster)-1}"
+                            st.session_state.selected_unit     = last["uid"]
+                            st.session_state.selected_instance = last_iid
+                        else:
+                            st.session_state.selected_unit     = None
+                            st.session_state.selected_instance = None
                     st.rerun()
 
     total = roster_total_points(roster)
@@ -1010,16 +1670,79 @@ def render_sidebar(roster: list[dict], lookup: dict[str, dict]) -> None:
         if st.sidebar.button(
             "🖨️ Przejdź do widoku wydruku",
             use_container_width=True,
-            type="primary",
+            type="secondary",
             help="Otwiera czysty widok kart gotowy do druku / zapisu jako PDF.",
         ):
             st.session_state.print_mode = True
             st.rerun()
 
+        st.sidebar.divider()
+        st.sidebar.markdown("**💾 Zapis i udostępnianie armii**")
+
+        # ── Eksport do JSON ────────────────────────────────────────────────────
+        roster_json = json.dumps(roster, indent=2, ensure_ascii=False)
+        st.sidebar.download_button(
+            label="⬇️ Pobierz armię (.json)",
+            data=roster_json,
+            file_name="my_warhammer_army.json",
+            mime="application/json",
+            type="secondary",
+            use_container_width=True,
+        )
+
+        # ── Import z JSON ──────────────────────────────────────────────────────
+        uploaded = st.sidebar.file_uploader(
+            "⬆️ Wczytaj armię (.json)",
+            type=["json"],
+            key="army_upload",
+            label_visibility="collapsed",
+        )
+        if uploaded is not None:
+            try:
+                imported = json.load(uploaded)
+                if isinstance(imported, list):
+                    st.session_state.roster            = imported
+                    st.session_state.selected_unit     = None
+                    st.session_state.selected_instance = None
+                    _normalize_roster_seq()
+                    st.rerun()
+                else:
+                    st.sidebar.error("Nieprawidłowy format pliku.")
+            except Exception as exc:
+                st.sidebar.error(f"Błąd wczytywania: {exc}")
+
+        # ── Link do udostępnienia (base64 URL) ────────────────────────────────
+        try:
+            encoded = base64.urlsafe_b64encode(
+                roster_json.encode("utf-8")
+            ).decode("utf-8").rstrip("=")
+            base_url = st.get_option("browser.serverAddress") or "localhost"
+            port     = st.get_option("browser.serverPort") or 8501
+            share_url = f"http://{base_url}:{port}/?army={encoded}"
+        except Exception:
+            share_url = f"/?army={encoded}"
+        st.sidebar.text_input(
+            "🔗 Link do udostępnienia",
+            value=share_url,
+            disabled=True,
+            help="Skopiuj i wyślij znajomemu — po otwarciu automatycznie wczyta Twoją rozpiskę.",
+        )
+
 
 # ═══════════════════════════════════════════════════════════════════════════════
 #  Main
 # ═══════════════════════════════════════════════════════════════════════════════
+
+def _render_no_db_screen() -> None:
+    """Shown when warhammer_data.db does not exist yet."""
+    st.set_page_config(page_title="WH40k Army Builder", page_icon="⚔️", layout="wide")
+    st.title("⚔️ Warhammer 40k — Army Builder")
+    st.error(
+        "Baza danych nie została znaleziona. "
+        "Uruchom `python db_builder.py` w katalogu aplikacji, aby wygenerować plik `data/warhammer_data.db`, "
+        "a następnie odśwież tę stronę."
+    )
+
 
 def main() -> None:
     st.set_page_config(
@@ -1028,11 +1751,57 @@ def main() -> None:
         layout="wide",
     )
     init_session_state()
+    # Ensure all existing roster entries have a UUID instance_id (once per session).
+    if not st.session_state._roster_normalized:
+        _normalize_roster_seq()
+        st.session_state._roster_normalized = True
     inject_global_styles()
 
-    units      = load_units()
+    # ── Wczytaj armię z parametru URL (?army=<base64>) ────────────────────────
+    army_param = st.query_params.get("army")
+    if army_param:
+        try:
+            decoded = base64.urlsafe_b64decode(army_param + "==").decode("utf-8")
+            imported = json.loads(decoded)
+            if isinstance(imported, list):
+                st.session_state.roster = imported
+                st.session_state.selected_unit     = None
+                st.session_state.selected_instance = None
+                _normalize_roster_seq()
+                st.query_params.clear()
+                st.rerun()
+        except Exception:
+            st.query_params.clear()
+
+    # ── Sprawdź czy baza istnieje ─────────────────────────────────────────────
+    if not DB_PATH.exists():
+        _render_no_db_screen()
+        return
+
+    db_mtime = str(int(DB_PATH.stat().st_mtime))
+
+    # ── Wczytaj frakcje i ustal bieżącą ───────────────────────────────────────
+    factions = load_factions_from_db(db_mtime)
+    faction_ids  = [f["id"]   for f in factions]
+    faction_names = [f["name"] for f in factions]
+
+    if st.session_state.selected_faction not in faction_ids:
+        # Domyślna frakcja: Aeldari (AE), z fallbackiem na pierwszą dostępną
+        default_id = "AE" if "AE" in faction_ids else (faction_ids[0] if faction_ids else None)
+        st.session_state.selected_faction = default_id
+
+    faction_id = st.session_state.selected_faction or (faction_ids[0] if faction_ids else "")
+
+    # ── Wczytaj jednostki dla bieżącej frakcji ────────────────────────────────
+    units      = load_units_from_db(faction_id, db_mtime)
     lookup     = units_by_id(units)
     name_to_id = units_name_lookup(units)
+
+    # Merge ally units so sidebar / datasheet / print see them too
+    for ally_uid, ally_unit in st.session_state.ally_units.items():
+        if ally_uid not in lookup:
+            lookup[ally_uid]     = ally_unit
+            name_to_id[ally_unit["name"]] = ally_uid
 
     # ══ Tryb druku — tylko karty jednostek, żadnych elementów UI ══════════════
     if st.session_state.print_mode:
@@ -1060,9 +1829,31 @@ def main() -> None:
     render_sidebar(st.session_state.roster, lookup)
 
     st.title("Warhammer 40k — Army Builder")
-    st.caption("Aeldari / Asuryani · lokalny builder list armii")
+    st.caption("Dane: Wahapedia · Powered by official CSV export")
 
+    # ── Selektor frakcji ──────────────────────────────────────────────────────
+    current_name = next((f["name"] for f in factions if f["id"] == faction_id), faction_names[0] if faction_names else "")
+    faction_col, _spacer = st.columns([3, 3])
+    with faction_col:
+        chosen_faction_name = st.selectbox(
+            "🪖 Frakcja",
+            faction_names,
+            index=faction_names.index(current_name) if current_name in faction_names else 0,
+            key="faction_selectbox",
+        )
+    new_faction_id = next((f["id"] for f in factions if f["name"] == chosen_faction_name), faction_id)
+    if new_faction_id != faction_id:
+        st.session_state.selected_faction = new_faction_id
+        st.session_state.roster           = []
+        st.session_state.selected_unit    = None
+        st.session_state.warlord_id       = None
+        st.rerun()
+
+    # ── Selektor jednostki ────────────────────────────────────────────────────
     options_map = {u["name"]: u["id"] for u in units}
+    if not options_map:
+        st.info(f"Brak jednostek dla frakcji **{chosen_faction_name}** w bazie danych.")
+        return
 
     unit_col, var_col, btn_col = st.columns([3, 2, 1])
     with unit_col:
@@ -1070,6 +1861,7 @@ def main() -> None:
             "Wybierz jednostkę",
             options=list(options_map.keys()),
             label_visibility="collapsed",
+            key="unit_select",
         )
 
     chosen_uid  = options_map[choice]
@@ -1086,7 +1878,7 @@ def main() -> None:
     with var_col:
         if len(cost_tiers) > 1:
             variant_labels = [
-                f"{c['models']} — {c['points']} pts" if c.get("models") else f"{c['points']} pts"
+                re.sub(r"<[^>]+>", "", f"{c['models']} — {c['points']} pts" if c.get("models") else f"{c['points']} pts")
                 for c in cost_tiers
             ]
             chosen_variant = st.selectbox(
@@ -1101,26 +1893,180 @@ def main() -> None:
             st.caption("Skład")
             st.markdown(f"**{info_text}**")
 
+    # ── Wargear Options ───────────────────────────────────────────────────────
+    avail_weapons: list[str] = chosen_unit.get("available_weapons") or []
+    wargear_rules: str | None = chosen_unit.get("wargear_rules")
+
+    if avail_weapons:
+        with st.expander("⚙️ Wybierz uzbrojenie (Wargear)", expanded=False):
+            if wargear_rules:
+                st.markdown(
+                    f'<div style="font-size:0.84em; color:#aab; background:#1a2030; '
+                    f'border-left:3px solid #3366aa; border-radius:4px; '
+                    f'padding:8px 12px; margin-bottom:10px; line-height:1.5;">'
+                    f'{wargear_rules}</div>',
+                    unsafe_allow_html=True,
+                )
+            ncols = min(3, len(avail_weapons))
+            wg_cols = st.columns(ncols)
+            for i, wname in enumerate(avail_weapons):
+                with wg_cols[i % ncols]:
+                    st.number_input(
+                        wname,
+                        min_value=0,
+                        value=0,
+                        step=1,
+                        key=f"wg_{chosen_uid}_{wname}",
+                    )
+
     with btn_col:
         st.write("")  # vertical spacer to align with selectbox control
-        if st.button("➕ Dodaj do Rosteru", type="primary", use_container_width=True):
+        if st.button("➕ Dodaj do Rosteru", type="secondary", use_container_width=True):
+            selected_weapons = {
+                wname: st.session_state[f"wg_{chosen_uid}_{wname}"]
+                for wname in avail_weapons
+                if st.session_state.get(f"wg_{chosen_uid}_{wname}", 0) > 0
+            }
+            new_instance_id = uuid.uuid4().hex
             st.session_state.roster.append({
-                "uid":    chosen_uid,
-                "points": chosen_tier.get("points", 0),
-                "models": chosen_tier.get("models", ""),
+                "instance_id":      new_instance_id,
+                "uid":              chosen_uid,
+                "points":           chosen_tier.get("points", 0),
+                "models":           re.sub(r"<[^>]+>", "", chosen_tier.get("models", "") or ""),
+                "selected_weapons": selected_weapons,
             })
-            st.session_state.selected_unit = chosen_uid
+            st.session_state.selected_unit     = chosen_uid
+            st.session_state.selected_instance = new_instance_id
             st.rerun()
 
-    selected_id = st.session_state.selected_unit
+    # ── Sojusznicy (Allies) ───────────────────────────────────────────────────
+    with st.expander("🤝 Dodaj Sojuszników (Allies)"):
+        ally_faction_options = [f for f in factions if f["id"] != faction_id]
+        if not ally_faction_options:
+            st.info("Brak innych frakcji w bazie danych.")
+        else:
+            ally_faction_names = [f["name"] for f in ally_faction_options]
+            ally_faction_ids   = [f["id"]   for f in ally_faction_options]
+
+            ally_f_col, ally_u_col, ally_btn_col = st.columns([2, 3, 1])
+            with ally_f_col:
+                chosen_ally_faction_name = st.selectbox(
+                    "Frakcja sojusznicza",
+                    ally_faction_names,
+                    key="allied_faction_select",
+                )
+            chosen_ally_faction_id = ally_faction_ids[ally_faction_names.index(chosen_ally_faction_name)]
+
+            ally_units_list = load_units_from_db(chosen_ally_faction_id, db_mtime)
+            ally_options_map = {u["name"]: u["id"] for u in ally_units_list}
+
+            if not ally_options_map:
+                st.info(f"Brak jednostek dla frakcji **{chosen_ally_faction_name}**.")
+            else:
+                with ally_u_col:
+                    chosen_ally_name = st.selectbox(
+                        "Jednostka sojusznika",
+                        list(ally_options_map.keys()),
+                        label_visibility="collapsed",
+                        key="allied_unit_select",
+                    )
+                chosen_ally_uid  = ally_options_map[chosen_ally_name]
+                chosen_ally_unit = next((u for u in ally_units_list if u["id"] == chosen_ally_uid), None)
+
+                ally_cost_tiers: list[dict] = []
+                if chosen_ally_unit:
+                    ally_cost_tiers = chosen_ally_unit.get("points_costs") or []
+                    if not ally_cost_tiers:
+                        ally_cost_tiers = (chosen_ally_unit.get("composition") or {}).get("costs", [])
+                    if not ally_cost_tiers:
+                        raw_pts = chosen_ally_unit.get("points")
+                        ally_cost_tiers = [{"models": "", "points": raw_pts if isinstance(raw_pts, int) else 0}]
+
+                if len(ally_cost_tiers) > 1:
+                    ally_variant_labels = [
+                        re.sub(r"<[^>]+>", "", f"{c['models']} — {c['points']} pts" if c.get("models") else f"{c['points']} pts")
+                        for c in ally_cost_tiers
+                    ]
+                    chosen_ally_variant = st.selectbox(
+                        "Rozmiar oddziału sojusznika",
+                        ally_variant_labels,
+                        key="ally_variant_select",
+                    )
+                    chosen_ally_tier = ally_cost_tiers[ally_variant_labels.index(chosen_ally_variant)]
+                else:
+                    chosen_ally_tier = ally_cost_tiers[0] if ally_cost_tiers else {"models": "", "points": 0}
+
+                # Ally wargear
+                ally_avail_weapons: list[str] = (chosen_ally_unit or {}).get("available_weapons") or []
+                if ally_avail_weapons:
+                    ally_wg_cols = st.columns(min(3, len(ally_avail_weapons)))
+                    for i, wname in enumerate(ally_avail_weapons):
+                        with ally_wg_cols[i % len(ally_wg_cols)]:
+                            st.number_input(
+                                wname,
+                                min_value=0,
+                                value=0,
+                                step=1,
+                                key=f"ally_wg_{chosen_ally_uid}_{wname}",
+                            )
+
+                with ally_btn_col:
+                    st.write("")
+                    if st.button("➕ Dodaj sojusznika", type="secondary",
+                                 use_container_width=True, key="add_ally_btn"):
+                        ally_selected_weapons = {
+                            wname: st.session_state[f"ally_wg_{chosen_ally_uid}_{wname}"]
+                            for wname in ally_avail_weapons
+                            if st.session_state.get(f"ally_wg_{chosen_ally_uid}_{wname}", 0) > 0
+                        }
+                        # Cache the ally unit dict so lookup can find it later
+                        if chosen_ally_unit:
+                            st.session_state.ally_units[chosen_ally_uid] = chosen_ally_unit
+                        new_ally_instance_id = uuid.uuid4().hex
+                        st.session_state.roster.append({
+                            "instance_id":      new_ally_instance_id,
+                            "uid":              chosen_ally_uid,
+                            "points":           chosen_ally_tier.get("points", 0),
+                            "models":           re.sub(r"<[^>]+>", "", chosen_ally_tier.get("models", "") or ""),
+                            "selected_weapons": ally_selected_weapons,
+                        })
+                        st.session_state.selected_unit     = chosen_ally_uid
+                        st.session_state.selected_instance = new_ally_instance_id
+                        st.rerun()
+
+    selected_id       = st.session_state.selected_unit
+    selected_instance = st.session_state.get("selected_instance")
     if selected_id and selected_id in lookup:
         st.divider()
-        unit_count = sum(1 for e in st.session_state.roster if e["uid"] == selected_id)
-        render_datasheet(lookup[selected_id], name_to_id, count=max(unit_count, 1))
+        unit_count       = sum(1 for e in st.session_state.roster if e["uid"] == selected_id)
+        sel_weapons_view = _get_instance_weapons(st.session_state.roster, selected_instance)
+        render_datasheet(
+            lookup[selected_id],
+            name_to_id,
+            count=max(unit_count, 1),
+            selected_weapons=sel_weapons_view,
+            instance_id=selected_instance if selected_instance is not None else "preview",
+        )
     elif st.session_state.roster:
         st.info("Wybierz jednostkę z panelu Roster (kliknij nazwę), aby zobaczyć kartę.")
     else:
         st.info("Dodaj jednostkę do Rosteru, aby rozpocząć budowę armii.")
+
+    # ── Disclaimer (ukryty w trybie druku) ────────────────────────────────────
+    if not st.session_state.get("print_mode", False):
+        st.divider()
+        st.markdown(
+            '<p style="text-align:center; font-size:0.8em; color:#555; line-height:1.6;">'
+            "Wszystkie statystyki i zasady pobierane są z serwisu "
+            '<a href="https://wahapedia.ru" target="_blank" rel="noopener noreferrer" '
+            'style="color:#7aacff; text-decoration:none;">Wahapedia</a>. '
+            "Wszelkie prawa do nazw, postaci, grafik oraz uniwersum Warhammer&nbsp;40,000 "
+            "należą do <strong>Games Workshop Ltd.</strong> oraz ich prawowitych twórców. "
+            "Ten projekt jest w 100% darmowy, niekomercyjny i nie przynosi żadnych korzyści finansowych. "
+            "<em>Stworzone przez gracza, dla graczy.</em>"
+            "</p>",
+            unsafe_allow_html=True,
+        )
 
 
 if __name__ == "__main__":

@@ -5,7 +5,7 @@
     "edition": "10th",
     "version": 1,
     "unit_count": 97,
-    "scraped_at": "2026-05-21T13:20:39Z"
+    "scraped_at": "2026-05-21T23:23:37Z"
   },
   "units": [
     {
@@ -98,6 +98,11 @@
           }
         ]
       },
+      "wargear_rules": null,
+      "available_weapons": [
+        "Power blade",
+        "Ranger long rifle"
+      ],
       "base_size": "(⌀32mm)",
       "notes": null
     },
@@ -197,6 +202,11 @@
           }
         ]
       },
+      "wargear_rules": null,
+      "available_weapons": [
+        "Bloody Twins",
+        "Sword of Asur"
+      ],
       "base_size": "(⌀40mm)",
       "notes": null
     },
@@ -388,6 +398,18 @@
           }
         ]
       },
+      "wargear_rules": null,
+      "available_weapons": [
+        "Banshee blade",
+        "Death spinner",
+        "Dragon fusion gun",
+        "Dragon fusion pistol",
+        "Reaper launcher – starshot",
+        "Reaper launcher – starswarm",
+        "Scorpion chainsword",
+        "Shuriken pistol",
+        "Star glaive"
+      ],
       "base_size": "(⌀32mm)",
       "notes": null
     },
@@ -530,6 +552,14 @@
           }
         ]
       },
+      "wargear_rules": null,
+      "available_weapons": [
+        "Banshee blade",
+        "Close combat weapon",
+        "Dragon fusion gun",
+        "Laser lance",
+        "Twin shuriken catapult"
+      ],
       "base_size": "(⌀32mm flying base)",
       "notes": null
     },
@@ -717,6 +747,18 @@
           }
         ]
       },
+      "wargear_rules": null,
+      "available_weapons": [
+        "Banshee blade",
+        "Death spinner",
+        "Dragon fusion gun",
+        "Dragon fusion pistol",
+        "Reaper launcher – starshot",
+        "Reaper launcher – starswarm",
+        "Scorpion chainsword",
+        "Shuriken pistol",
+        "Star glaive"
+      ],
       "base_size": "(⌀32mm)",
       "notes": null
     },
@@ -824,6 +866,12 @@
           }
         ]
       },
+      "wargear_rules": null,
+      "available_weapons": [
+        "The Wailing Doom",
+        "The Wailing Doom – strike",
+        "The Wailing Doom – sweep"
+      ],
       "base_size": "(⌀80mm)",
       "notes": null
     },
@@ -925,6 +973,11 @@
           }
         ]
       },
+      "wargear_rules": null,
+      "available_weapons": [
+        "Fury of the Tempest",
+        "Shining Blade"
+      ],
       "base_size": "(⌀40mm)",
       "notes": null
     },
@@ -1014,6 +1067,10 @@
           }
         ]
       },
+      "wargear_rules": null,
+      "available_weapons": [
+        "Psytronome shaper"
+      ],
       "base_size": "(⌀25mm)",
       "notes": null
     },
@@ -1170,6 +1227,17 @@
           }
         ]
       },
+      "wargear_rules": null,
+      "available_weapons": [
+        "Aeldari missile launcher – starshot",
+        "Aeldari missile launcher – sunburst",
+        "Bright lance",
+        "D-impaler",
+        "Scatter laser",
+        "Shuriken cannon",
+        "Starcannon",
+        "Wraithbone hull"
+      ],
       "base_size": "(⌀Use model)",
       "notes": null
     },
@@ -1368,6 +1436,19 @@
           }
         ]
       },
+      "wargear_rules": null,
+      "available_weapons": [
+        "Brace of pistols",
+        "Close combat weapon",
+        "Dark lance",
+        "Dissonance cannon",
+        "Dissonance pistol",
+        "Scatter laser",
+        "Shuriken cannon",
+        "Splinter cannon",
+        "Twin shuriken catapult",
+        "Void sabre"
+      ],
       "base_size": "(⌀32mm flying base)",
       "notes": null
     },
@@ -1626,6 +1707,24 @@
           }
         ]
       },
+      "wargear_rules": null,
+      "available_weapons": [
+        "Aeldari missile launcher – starshot",
+        "Aeldari missile launcher – sunburst",
+        "Blaster",
+        "Brace of pistols",
+        "Close combat weapon",
+        "Corsair firearm",
+        "Dark lance",
+        "Dissonance pistol",
+        "Flamer",
+        "Fusion gun",
+        "Shredder",
+        "Shuriken cannon",
+        "Spar-glaive",
+        "Splinter cannon",
+        "Void sabre"
+      ],
       "base_size": "(⌀25mm)",
       "notes": null
     },
@@ -1917,6 +2016,26 @@
           }
         ]
       },
+      "wargear_rules": null,
+      "available_weapons": [
+        "Aeldari missile launcher – starshot",
+        "Aeldari missile launcher – sunburst",
+        "Blaster",
+        "Brace of pistols",
+        "Close combat weapon",
+        "Corsair firearm",
+        "Dark lance",
+        "Dissonance pistol",
+        "Flamer",
+        "Fusion gun",
+        "Shardcarbine",
+        "Shredder",
+        "Shuriken cannon",
+        "Shuriken catapult",
+        "Spar-glaive",
+        "Splinter cannon",
+        "Void sabre"
+      ],
       "base_size": "(⌀25mm)",
       "notes": null
     },
@@ -2103,6 +2222,18 @@
           }
         ]
       },
+      "wargear_rules": null,
+      "available_weapons": [
+        "Blast pistol",
+        "Blaster",
+        "Close combat weapon",
+        "Corsair blade",
+        "Flamer",
+        "Fusion gun",
+        "Neuro disruptor",
+        "Shredder",
+        "Shuriken pistol"
+      ],
       "base_size": "(⌀28.5mm)",
       "notes": null
     },
@@ -2288,6 +2419,18 @@
           }
         ]
       },
+      "wargear_rules": null,
+      "available_weapons": [
+        "Blaster",
+        "Close combat weapon",
+        "Neuro disruptor",
+        "Power sword",
+        "Shredder",
+        "Shuriken cannon",
+        "Shuriken pistol",
+        "Shuriken rifle",
+        "Wraithcannon"
+      ],
       "base_size": "(⌀28.5mm)",
       "notes": null
     },
@@ -2548,6 +2691,23 @@
           }
         ]
       },
+      "wargear_rules": null,
+      "available_weapons": [
+        "Blaster",
+        "Close combat weapon",
+        "Executioner",
+        "Fusion pistol",
+        "Long rifle",
+        "Neuro disruptor",
+        "Paired Hekatarii blades",
+        "Power sword",
+        "Shredder",
+        "Shuriken cannon",
+        "Shuriken pistol",
+        "Shuriken rifle",
+        "Witch staff",
+        "Wraithcannon"
+      ],
       "base_size": "(⌀28.5mm)",
       "notes": null
     },
@@ -2648,6 +2808,13 @@
           }
         ]
       },
+      "wargear_rules": null,
+      "available_weapons": [
+        "Bright lance",
+        "Pulse laser",
+        "Starcannon",
+        "Wraithbone hull"
+      ],
       "base_size": "(⌀120 x 92mm flying base)",
       "notes": null
     },
@@ -2742,6 +2909,12 @@
           }
         ]
       },
+      "wargear_rules": null,
+      "available_weapons": [
+        "Close combat weapon",
+        "D-cannon",
+        "Shuriken catapult"
+      ],
       "base_size": "(⌀40mm)",
       "notes": null
     },
@@ -2898,6 +3071,16 @@
           }
         ]
       },
+      "wargear_rules": null,
+      "available_weapons": [
+        "Close combat weapon",
+        "Missile launcher – starshot",
+        "Missile launcher – sunburst",
+        "Reaper launcher – starshot",
+        "Reaper launcher – starswarm",
+        "Shuriken cannon",
+        "Tempest launcher"
+      ],
       "base_size": null,
       "notes": null
     },
@@ -2991,6 +3174,11 @@
           }
         ]
       },
+      "wargear_rules": null,
+      "available_weapons": [
+        "Jester’s blade",
+        "Shrieker cannon"
+      ],
       "base_size": "(⌀25mm)",
       "notes": null
     },
@@ -3123,6 +3311,14 @@
           }
         ]
       },
+      "wargear_rules": null,
+      "available_weapons": [
+        "Avenger shuriken catapult",
+        "Close combat weapon",
+        "Diresword",
+        "Power glaive",
+        "Shuriken pistol"
+      ],
       "base_size": null,
       "notes": null
     },
@@ -3238,6 +3434,12 @@
           }
         ]
       },
+      "wargear_rules": null,
+      "available_weapons": [
+        "Mind War",
+        "Shuriken pistol",
+        "Staff of Ulthamar and witchblade"
+      ],
       "base_size": "(⌀32mm)",
       "notes": null
     },
@@ -3411,6 +3613,18 @@
           }
         ]
       },
+      "wargear_rules": null,
+      "available_weapons": [
+        "Bright lance",
+        "Missile launcher – starshot",
+        "Missile launcher – sunburst",
+        "Pulse laser",
+        "Scatter laser",
+        "Shuriken cannon",
+        "Starcannon",
+        "Twin shuriken catapult",
+        "Wraithbone hull"
+      ],
       "base_size": "(⌀60mm flying base)",
       "notes": null
     },
@@ -3549,6 +3763,13 @@
           }
         ]
       },
+      "wargear_rules": null,
+      "available_weapons": [
+        "Eldritch Storm",
+        "Shuriken pistol",
+        "Singing spear",
+        "Witchblade"
+      ],
       "base_size": "(⌀25mm)",
       "notes": null
     },
@@ -3699,6 +3920,14 @@
           }
         ]
       },
+      "wargear_rules": null,
+      "available_weapons": [
+        "Eldritch Storm",
+        "Shuriken pistol",
+        "Singing spear",
+        "Twin shuriken catapult",
+        "Witchblade"
+      ],
       "base_size": "(⌀32mm flying base)",
       "notes": null
     },
@@ -3858,6 +4087,16 @@
           }
         ]
       },
+      "wargear_rules": null,
+      "available_weapons": [
+        "Close combat weapon",
+        "Dragon axe",
+        "Dragon fusion gun",
+        "Dragon fusion pistol",
+        "Dragon’s breath flamer",
+        "Exarch’s Dragon fusion gun",
+        "Firepike"
+      ],
       "base_size": null,
       "notes": null
     },
@@ -3985,6 +4224,14 @@
           }
         ]
       },
+      "wargear_rules": null,
+      "available_weapons": [
+        "Prism cannon – dispersed pulse",
+        "Prism cannon – focused lances",
+        "Shuriken cannon",
+        "Twin shuriken catapult",
+        "Wraithbone hull"
+      ],
       "base_size": "(⌀60mm flying base)",
       "notes": null
     },
@@ -4104,6 +4351,13 @@
           }
         ]
       },
+      "wargear_rules": null,
+      "available_weapons": [
+        "Firestorm scatter laser",
+        "Shuriken cannon",
+        "Twin shuriken catapult",
+        "Wraithbone hull"
+      ],
       "base_size": "(⌀60mm flying base)",
       "notes": null
     },
@@ -4215,6 +4469,12 @@
           }
         ]
       },
+      "wargear_rules": null,
+      "available_weapons": [
+        "Fire Axe",
+        "Searsong – beam",
+        "Searsong – lance"
+      ],
       "base_size": "(⌀40mm)",
       "notes": null
     },
@@ -4368,6 +4628,17 @@
           }
         ]
       },
+      "wargear_rules": null,
+      "available_weapons": [
+        "Bright lance",
+        "Close combat weapon",
+        "Missile launcher – starshot",
+        "Missile launcher – sunburst",
+        "Scatter laser",
+        "Shuriken cannon",
+        "Shuriken catapult",
+        "Starcannon"
+      ],
       "base_size": null,
       "notes": null
     },
@@ -4451,6 +4722,11 @@
           }
         ]
       },
+      "wargear_rules": null,
+      "available_weapons": [
+        "Heavy D-scythe",
+        "Wraithbone hull"
+      ],
       "base_size": "(⌀120 x 92mm flying base)",
       "notes": null
     },
@@ -4598,6 +4874,17 @@
           }
         ]
       },
+      "wargear_rules": null,
+      "available_weapons": [
+        "Aeldari missile launcher – starshot",
+        "Aeldari missile launcher – sunburst",
+        "Bright lance",
+        "Hornet pulse laser",
+        "Scatter laser",
+        "Shuriken cannon",
+        "Starcannon",
+        "Wraithbone hull"
+      ],
       "base_size": "(⌀60mm)",
       "notes": null
     },
@@ -4748,6 +5035,14 @@
           }
         ]
       },
+      "wargear_rules": null,
+      "available_weapons": [
+        "Banshee blade",
+        "Executioner",
+        "Mirrorswords",
+        "Shuriken pistol",
+        "Triskele"
+      ],
       "base_size": null,
       "notes": null
     },
@@ -4856,6 +5151,12 @@
           }
         ]
       },
+      "wargear_rules": null,
+      "available_weapons": [
+        "Aeldari power sword",
+        "Shuriken pistol",
+        "Voidbringer"
+      ],
       "base_size": "(⌀25mm)",
       "notes": null
     },
@@ -4950,6 +5251,10 @@
           }
         ]
       },
+      "wargear_rules": null,
+      "available_weapons": [
+        "Spear of Starlight"
+      ],
       "base_size": "(⌀25mm)",
       "notes": null
     },
@@ -5047,6 +5352,11 @@
           }
         ]
       },
+      "wargear_rules": null,
+      "available_weapons": [
+        "Blade of Destruction",
+        "Silent Death"
+      ],
       "base_size": "(⌀40mm)",
       "notes": null
     },
@@ -5161,6 +5471,11 @@
           }
         ]
       },
+      "wargear_rules": null,
+      "available_weapons": [
+        "Arhra’s Bane",
+        "Isirmathil"
+      ],
       "base_size": "(⌀25mm)",
       "notes": null
     },
@@ -5264,6 +5579,11 @@
           }
         ]
       },
+      "wargear_rules": null,
+      "available_weapons": [
+        "Dread of the Deep Void",
+        "Waystave"
+      ],
       "base_size": "(⌀32mm)",
       "notes": null
     },
@@ -5378,6 +5698,12 @@
           }
         ]
       },
+      "wargear_rules": null,
+      "available_weapons": [
+        "Brood Twain",
+        "Spider’s Fangs",
+        "Weaverender"
+      ],
       "base_size": "(⌀40mm)",
       "notes": null
     },
@@ -5532,6 +5858,17 @@
           }
         ]
       },
+      "wargear_rules": null,
+      "available_weapons": [
+        "Aeldari missile launcher – starshot",
+        "Aeldari missile launcher – sunburst",
+        "Bright lance",
+        "Lynx pulsar",
+        "Scatter laser",
+        "Shuriken cannon",
+        "Starcannon",
+        "Wraithbone hull"
+      ],
       "base_size": "(⌀Use model)",
       "notes": null
     },
@@ -5628,6 +5965,10 @@
           }
         ]
       },
+      "wargear_rules": null,
+      "available_weapons": [
+        "Maugetar"
+      ],
       "base_size": "(⌀40mm)",
       "notes": null
     },
@@ -5745,6 +6086,13 @@
           }
         ]
       },
+      "wargear_rules": null,
+      "available_weapons": [
+        "Doomweaver",
+        "Shuriken cannon",
+        "Twin shuriken catapult",
+        "Wraithbone hull"
+      ],
       "base_size": "(⌀60mm flying base)",
       "notes": null
     },
@@ -5849,6 +6197,12 @@
           }
         ]
       },
+      "wargear_rules": null,
+      "available_weapons": [
+        "Twin bright lance",
+        "Twin shuriken cannon",
+        "Wraithbone hull"
+      ],
       "base_size": "(⌀120 x 92mm flying base)",
       "notes": null
     },
@@ -6013,6 +6367,17 @@
           }
         ]
       },
+      "wargear_rules": null,
+      "available_weapons": [
+        "D-bombard",
+        "Phantom feet",
+        "Phantom pulsar",
+        "Phantom starcannon",
+        "Pulse laser",
+        "Voidstorm missile launcher",
+        "Wraith glaive – strike",
+        "Wraith glaive – sweep"
+      ],
       "base_size": "(⌀Use model)",
       "notes": null
     },
@@ -6127,6 +6492,13 @@
           }
         ]
       },
+      "wargear_rules": null,
+      "available_weapons": [
+        "Phoenix missile array",
+        "Phoenix pulse laser",
+        "Twin shuriken cannon",
+        "Wraithbone hull"
+      ],
       "base_size": "(⌀120 x 92mm flying base)",
       "notes": null
     },
@@ -6239,6 +6611,12 @@
           }
         ]
       },
+      "wargear_rules": null,
+      "available_weapons": [
+        "Eye of Wrath",
+        "Shuriken pistol",
+        "Spear of Twilight"
+      ],
       "base_size": "(⌀40mm)",
       "notes": null
     },
@@ -6336,6 +6714,11 @@
           }
         ]
       },
+      "wargear_rules": null,
+      "available_weapons": [
+        "The Eye of Wrath",
+        "The Spear of Twilight"
+      ],
       "base_size": "(⌀40mm)",
       "notes": null
     },
@@ -6442,6 +6825,12 @@
           }
         ]
       },
+      "wargear_rules": null,
+      "available_weapons": [
+        "Close combat weapon",
+        "Long rifle",
+        "Shuriken pistol"
+      ],
       "base_size": "(⌀28.5mm)",
       "notes": null
     },
@@ -6573,6 +6962,13 @@
           }
         ]
       },
+      "wargear_rules": null,
+      "available_weapons": [
+        "Cloudburst missile launcher",
+        "Revenant feet",
+        "Revenant pulsar",
+        "Sonic lance"
+      ],
       "base_size": "(⌀Use model)",
       "notes": null
     },
@@ -6728,6 +7124,17 @@
           }
         ]
       },
+      "wargear_rules": null,
+      "available_weapons": [
+        "Aeldari missile launcher – starshot",
+        "Aeldari missile launcher – sunburst",
+        "Bright lance",
+        "Scatter laser",
+        "Shuriken cannon",
+        "Starcannon",
+        "Twin Scorpion pulsar",
+        "Wraithbone hull"
+      ],
       "base_size": "(⌀Use model)",
       "notes": null
     },
@@ -6840,6 +7247,12 @@
           }
         ]
       },
+      "wargear_rules": null,
+      "available_weapons": [
+        "Close combat weapon",
+        "Prism rifle – dispersed",
+        "Prism rifle – focused"
+      ],
       "base_size": null,
       "notes": null
     },
@@ -6933,6 +7346,12 @@
           }
         ]
       },
+      "wargear_rules": null,
+      "available_weapons": [
+        "Close combat weapon",
+        "Shadow weaver",
+        "Shuriken catapult"
+      ],
       "base_size": "(⌀40mm)",
       "notes": null
     },
@@ -7049,6 +7468,12 @@
           }
         ]
       },
+      "wargear_rules": null,
+      "available_weapons": [
+        "Miststave",
+        "Neuro disruptor",
+        "Shuriken pistol"
+      ],
       "base_size": "(⌀25mm)",
       "notes": null
     },
@@ -7208,6 +7633,14 @@
           }
         ]
       },
+      "wargear_rules": null,
+      "available_weapons": [
+        "Laser lance",
+        "Paragon sabre",
+        "Shuriken cannon",
+        "Star lance",
+        "Twin shuriken catapult"
+      ],
       "base_size": null,
       "notes": null
     },
@@ -7326,6 +7759,13 @@
           }
         ]
       },
+      "wargear_rules": null,
+      "available_weapons": [
+        "Close combat weapon",
+        "Long rifle",
+        "Scatter laser",
+        "Shuriken pistol"
+      ],
       "base_size": "(⌀60mm flying base)",
       "notes": null
     },
@@ -7487,6 +7927,16 @@
           }
         ]
       },
+      "wargear_rules": null,
+      "available_weapons": [
+        "Deathshroud cannon – dispersed",
+        "Deathshroud cannon – focused",
+        "Inferno lance",
+        "Scatter laser",
+        "Shuriken cannon",
+        "Starcannon",
+        "Titanic feet"
+      ],
       "base_size": "(⌀120 x 92mm)",
       "notes": null
     },
@@ -7609,6 +8059,14 @@
           }
         ]
       },
+      "wargear_rules": null,
+      "available_weapons": [
+        "Close combat weapon",
+        "Shuriken cannon",
+        "Skyweaver haywire cannon",
+        "Star bolas",
+        "Zephyrglaive"
+      ],
       "base_size": "(⌀60mm flying base)",
       "notes": null
     },
@@ -7694,6 +8152,10 @@
           }
         ]
       },
+      "wargear_rules": null,
+      "available_weapons": [
+        "Solitaire weapons"
+      ],
       "base_size": "(⌀25mm)",
       "notes": null
     },
@@ -7794,6 +8256,11 @@
           }
         ]
       },
+      "wargear_rules": null,
+      "available_weapons": [
+        "Shuriken pistol",
+        "Witch staff"
+      ],
       "base_size": "(⌀25mm)",
       "notes": null
     },
@@ -7903,6 +8370,12 @@
           }
         ]
       },
+      "wargear_rules": null,
+      "available_weapons": [
+        "Disintegrator cannon",
+        "Starfang grenade launcher",
+        "Wraithbone hull"
+      ],
       "base_size": "(⌀105 x 70mm)",
       "notes": null
     },
@@ -7991,6 +8464,11 @@
           }
         ]
       },
+      "wargear_rules": null,
+      "available_weapons": [
+        "Close combat weapon",
+        "Shuriken cannon"
+      ],
       "base_size": "(⌀65mm)",
       "notes": null
     },
@@ -8121,6 +8599,14 @@
           }
         ]
       },
+      "wargear_rules": null,
+      "available_weapons": [
+        "Close combat weapon",
+        "Flamer",
+        "Fusion gun",
+        "Power sword",
+        "Shuriken pistol"
+      ],
       "base_size": null,
       "notes": null
     },
@@ -8271,6 +8757,14 @@
           }
         ]
       },
+      "wargear_rules": null,
+      "available_weapons": [
+        "Biting blade",
+        "Chainsabres",
+        "Scorpion chainsword",
+        "Scorpion’s claw",
+        "Shuriken pistol"
+      ],
       "base_size": null,
       "notes": null
     },
@@ -8434,6 +8928,16 @@
           }
         ]
       },
+      "wargear_rules": null,
+      "available_weapons": [
+        "Close combat weapon",
+        "Exarch’s lasblaster",
+        "Hawk’s talon",
+        "Lasblaster",
+        "Power sword",
+        "Scatter laser",
+        "Sunpistol"
+      ],
       "base_size": null,
       "notes": null
     },
@@ -8548,6 +9052,12 @@
           }
         ]
       },
+      "wargear_rules": null,
+      "available_weapons": [
+        "Asu-var – duellist stance",
+        "Asu-var – mythic stance",
+        "Asu-var – quicksilver stance"
+      ],
       "base_size": "(⌀32mm)",
       "notes": null
     },
@@ -8654,6 +9164,12 @@
           }
         ]
       },
+      "wargear_rules": null,
+      "available_weapons": [
+        "Swirling soul energy",
+        "Vilith-zhar – strike",
+        "Vilith-zhar – sweep"
+      ],
       "base_size": "(⌀80mm)",
       "notes": null
     },
@@ -8818,6 +9334,15 @@
           }
         ]
       },
+      "wargear_rules": null,
+      "available_weapons": [
+        "Fusion pistol",
+        "Harlequin’s blade",
+        "Harlequin’s special weapon",
+        "Neuro disruptor",
+        "Power sword",
+        "Shuriken pistol"
+      ],
       "base_size": "(⌀25mm)",
       "notes": null
     },
@@ -8959,6 +9484,14 @@
           }
         ]
       },
+      "wargear_rules": null,
+      "available_weapons": [
+        "Fusion pistol",
+        "Harlequin’s special weapon",
+        "Neuro disruptor",
+        "Shuriken pistol",
+        "Troupe Master’s blade"
+      ],
       "base_size": "(⌀25mm)",
       "notes": null
     },
@@ -9073,6 +9606,13 @@
           }
         ]
       },
+      "wargear_rules": null,
+      "available_weapons": [
+        "Scatter laser",
+        "Twin Vampire pulsar",
+        "Twin pulse laser",
+        "Wraithbone hull"
+      ],
       "base_size": "(⌀170 x 109mm flying base)",
       "notes": null
     },
@@ -9181,6 +9721,12 @@
           }
         ]
       },
+      "wargear_rules": null,
+      "available_weapons": [
+        "Scatter laser",
+        "Twin pulse laser",
+        "Wraithbone hull"
+      ],
       "base_size": "(⌀170 x 109mm flying base)",
       "notes": null
     },
@@ -9271,6 +9817,12 @@
           }
         ]
       },
+      "wargear_rules": null,
+      "available_weapons": [
+        "Close combat weapon",
+        "Shuriken catapult",
+        "Vibro cannon"
+      ],
       "base_size": "(⌀40mm)",
       "notes": null
     },
@@ -9391,6 +9943,14 @@
           }
         ]
       },
+      "wargear_rules": null,
+      "available_weapons": [
+        "Close combat weapon",
+        "Prismatic cannon – dispersed pulse",
+        "Prismatic cannon – focused lances",
+        "Shuriken cannon",
+        "Voidweaver haywire cannon"
+      ],
       "base_size": "(⌀65mm)",
       "notes": null
     },
@@ -9538,6 +10098,16 @@
           }
         ]
       },
+      "wargear_rules": null,
+      "available_weapons": [
+        "Bright lance",
+        "Missile launcher – starshot",
+        "Missile launcher – sunburst",
+        "Scatter laser",
+        "Shuriken cannon",
+        "Starcannon",
+        "Wraithbone hull"
+      ],
       "base_size": "(⌀105 x 70mm)",
       "notes": null
     },
@@ -9685,6 +10255,16 @@
           }
         ]
       },
+      "wargear_rules": null,
+      "available_weapons": [
+        "Bright lance",
+        "Missile launcher – starshot",
+        "Missile launcher – sunburst",
+        "Scatter laser",
+        "Shuriken cannon",
+        "Starcannon",
+        "War Walker feet"
+      ],
       "base_size": "(⌀60mm)",
       "notes": null
     },
@@ -9822,6 +10402,13 @@
           }
         ]
       },
+      "wargear_rules": null,
+      "available_weapons": [
+        "Destructor",
+        "Shuriken pistol",
+        "Singing spear",
+        "Witchblade"
+      ],
       "base_size": "(⌀32mm)",
       "notes": null
     },
@@ -9963,6 +10550,13 @@
           }
         ]
       },
+      "wargear_rules": null,
+      "available_weapons": [
+        "Destructor",
+        "Shuriken pistol",
+        "Singing spear",
+        "Witchblade"
+      ],
       "base_size": "(⌀32mm)",
       "notes": null
     },
@@ -10118,6 +10712,14 @@
           }
         ]
       },
+      "wargear_rules": null,
+      "available_weapons": [
+        "Destructor",
+        "Shuriken pistol",
+        "Singing spear",
+        "Twin shuriken catapult",
+        "Witchblade"
+      ],
       "base_size": "(⌀32mm flying base)",
       "notes": null
     },
@@ -10247,6 +10849,14 @@
           }
         ]
       },
+      "wargear_rules": null,
+      "available_weapons": [
+        "D-flail – blast",
+        "D-flail – rift",
+        "Shuriken cannon",
+        "Twin shuriken catapult",
+        "Wraithbone hull"
+      ],
       "base_size": "(⌀Use model)",
       "notes": null
     },
@@ -10414,6 +11024,16 @@
           }
         ]
       },
+      "wargear_rules": null,
+      "available_weapons": [
+        "Close combat weapon",
+        "Death spinner",
+        "Death weavers",
+        "Exarch’s death spinner",
+        "Powerblade array",
+        "Powerblades",
+        "Spinneret rifle"
+      ],
       "base_size": null,
       "notes": null
     },
@@ -10552,6 +11172,16 @@
           }
         ]
       },
+      "wargear_rules": null,
+      "available_weapons": [
+        "Aeldari missile launcher – starshot",
+        "Aeldari missile launcher – sunburst",
+        "Bright lance",
+        "Scatter laser",
+        "Shuriken cannon",
+        "Starcannon",
+        "Wasp feet"
+      ],
       "base_size": "(⌀60mm)",
       "notes": null
     },
@@ -10737,6 +11367,18 @@
           }
         ]
       },
+      "wargear_rules": null,
+      "available_weapons": [
+        "Shuriken cannon",
+        "Twin bright lance",
+        "Twin missile launcher – starshot",
+        "Twin missile launcher – sunburst",
+        "Twin scatter laser",
+        "Twin shuriken cannon",
+        "Twin shuriken catapult",
+        "Twin starcannon",
+        "Wraithbone hull"
+      ],
       "base_size": "(⌀60mm flying base)",
       "notes": null
     },
@@ -10801,6 +11443,8 @@
           }
         ]
       },
+      "wargear_rules": null,
+      "available_weapons": [],
       "base_size": "(⌀Use model)",
       "notes": null
     },
@@ -10914,6 +11558,13 @@
           }
         ]
       },
+      "wargear_rules": null,
+      "available_weapons": [
+        "Close combat weapon",
+        "Scatter laser",
+        "Shuriken cannon",
+        "Twin shuriken catapult"
+      ],
       "base_size": "(⌀32mm flying base)",
       "notes": null
     },
@@ -10996,6 +11647,11 @@
           }
         ]
       },
+      "wargear_rules": null,
+      "available_weapons": [
+        "Ghostaxe",
+        "Ghostswords"
+      ],
       "base_size": "(⌀40mm)",
       "notes": null
     },
@@ -11086,6 +11742,12 @@
           }
         ]
       },
+      "wargear_rules": null,
+      "available_weapons": [
+        "Close combat weapon",
+        "D-scythe",
+        "Wraithcannon"
+      ],
       "base_size": "(⌀40mm)",
       "notes": null
     },
@@ -11235,6 +11897,15 @@
           }
         ]
       },
+      "wargear_rules": null,
+      "available_weapons": [
+        "Heavy wraithcannon",
+        "Scatter laser",
+        "Shuriken cannon",
+        "Starcannon",
+        "Suncannon",
+        "Titanic feet"
+      ],
       "base_size": "(⌀120 x 92mm)",
       "notes": null
     },
@@ -11377,6 +12048,15 @@
           }
         ]
       },
+      "wargear_rules": null,
+      "available_weapons": [
+        "Heavy wraithcannon",
+        "Scatter laser",
+        "Shuriken cannon",
+        "Starcannon",
+        "Titanic ghostglaive – strike",
+        "Titanic ghostglaive – sweep"
+      ],
       "base_size": "(⌀120 x 92mm)",
       "notes": null
     },
@@ -11563,6 +12243,20 @@
           }
         ]
       },
+      "wargear_rules": null,
+      "available_weapons": [
+        "Bright lance",
+        "Flamer",
+        "Ghostglaive – strike",
+        "Ghostglaive – sweep",
+        "Missile launcher – starshot",
+        "Missile launcher – sunburst",
+        "Scatter laser",
+        "Shuriken cannon",
+        "Shuriken catapult",
+        "Starcannon",
+        "Wraithbone fists"
+      ],
       "base_size": "(⌀60mm)",
       "notes": null
     },
@@ -11744,6 +12438,19 @@
           }
         ]
       },
+      "wargear_rules": null,
+      "available_weapons": [
+        "Aeldari missile launcher – starshot",
+        "Aeldari missile launcher – sunburst",
+        "Bright lance",
+        "Destructor",
+        "Ghostspear – strike",
+        "Ghostspear – sweep",
+        "Scatter laser",
+        "Shuriken cannon",
+        "Starcannon",
+        "Wraithseer D-cannon"
+      ],
       "base_size": "(⌀60mm)",
       "notes": null
     },
@@ -11858,6 +12565,12 @@
           }
         ]
       },
+      "wargear_rules": null,
+      "available_weapons": [
+        "Blast pistol",
+        "Huskblade",
+        "Splinter pistol"
+      ],
       "base_size": "(⌀32mm)",
       "notes": null
     },
@@ -11954,6 +12667,12 @@
           }
         ]
       },
+      "wargear_rules": null,
+      "available_weapons": [
+        "Demiklaives – dual blades",
+        "Demiklaives – single blade",
+        "Klaive"
+      ],
       "base_size": null,
       "notes": null
     },
@@ -12129,6 +12848,18 @@
           }
         ]
       },
+      "wargear_rules": null,
+      "available_weapons": [
+        "Blast pistol",
+        "Blaster",
+        "Close combat weapon",
+        "Dark lance",
+        "Shredder",
+        "Splinter cannon",
+        "Splinter pistol",
+        "Splinter rifle",
+        "Sybarite weapon"
+      ],
       "base_size": "(⌀25mm)",
       "notes": null
     },
@@ -12224,6 +12955,12 @@
           }
         ]
       },
+      "wargear_rules": null,
+      "available_weapons": [
+        "Bladevanes",
+        "Dark lance",
+        "Disintegrator cannon"
+      ],
       "base_size": "(⌀60mm flying base)",
       "notes": null
     },
@@ -12374,6 +13111,15 @@
           }
         ]
       },
+      "wargear_rules": null,
+      "available_weapons": [
+        "Agoniser",
+        "Bladevanes",
+        "Blaster",
+        "Heat lance",
+        "Splinter pistol",
+        "Splinter rifle"
+      ],
       "base_size": "(⌀32mm flying base)",
       "notes": null
     },
@@ -12482,6 +13228,12 @@
           }
         ]
       },
+      "wargear_rules": null,
+      "available_weapons": [
+        "Blast pistol",
+        "Splinter pistol",
+        "Succubus weapons"
+      ],
       "base_size": "(⌀25mm)",
       "notes": null
     },
@@ -12585,6 +13337,12 @@
           }
         ]
       },
+      "wargear_rules": null,
+      "available_weapons": [
+        "Bladevanes",
+        "Splinter cannon",
+        "Twin splinter rifle"
+      ],
       "base_size": "(⌀60mm flying base)",
       "notes": null
     },
@@ -12680,6 +13438,12 @@
           }
         ]
       },
+      "wargear_rules": null,
+      "available_weapons": [
+        "Blast pistol",
+        "Hekatarii blade",
+        "Splinter pistol"
+      ],
       "base_size": "(⌀25mm)",
       "notes": null
     },
@@ -12784,6 +13548,11 @@
           }
         ]
       },
+      "wargear_rules": null,
+      "available_weapons": [
+        "Kha-vir",
+        "Storm of Whispers"
+      ],
       "base_size": "(⌀75 x 42mm)",
       "notes": null
     }

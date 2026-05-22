@@ -528,6 +528,49 @@ def parse_composition(ds: Tag) -> dict | None:
     return None
 
 
+def parse_wargear_options(ds: Tag) -> str | None:
+    """Return the full WARGEAR OPTIONS section text, or None if absent."""
+    try:
+        right = ds.select_one(".dsRightСol") or ds.select_one(".dsRightCol")
+        if not right:
+            return None
+        in_wargear = False
+        parts: list[str] = []
+        for child in right.children:
+            if not isinstance(child, Tag):
+                continue
+            cc = child.get("class", [])
+            if "dsHeader" in cc:
+                hdr = child.get_text(" ", strip=True).upper().strip()
+                if in_wargear and parts:
+                    break  # moved past wargear section
+                in_wargear = "WARGEAR OPTIONS" in hdr
+                continue
+            if not in_wargear:
+                continue
+            if "dsAbility" in cc or "dsAbility_noLine" in cc:
+                text = _clean_block_text(child)
+                if text:
+                    parts.append(text)
+        result = " ".join(parts).strip()
+        return result if result else None
+    except Exception as exc:
+        logger.debug("parse_wargear_options: %s", exc)
+    return None
+
+
+def _extract_weapon_names(ranged: list[dict], melee: list[dict]) -> list[str]:
+    """Return sorted unique weapon names from ranged + melee weapon lists."""
+    seen: set[str] = set()
+    names: list[str] = []
+    for w in ranged + melee:
+        name = w.get("name", "")
+        if name and name != NA and name not in seen:
+            names.append(name)
+            seen.add(name)
+    return sorted(names)
+
+
 def parse_datasheet(ds: Tag, fallback_name: str = "") -> dict | None:
     try:
         header = ds.select_one(".dsH2Header div")
@@ -545,6 +588,8 @@ def parse_datasheet(ds: Tag, fallback_name: str = "") -> dict | None:
         leader = parse_leader(ds)
         transport = parse_transport(ds)
         composition = parse_composition(ds)
+        wargear_rules = parse_wargear_options(ds)
+        available_weapons = _extract_weapon_names(ranged, melee)
 
         base_size_el = ds.select_one(".dsModelBase2")
         base_size = _safe_text(base_size_el, "") if base_size_el else None
@@ -565,6 +610,8 @@ def parse_datasheet(ds: Tag, fallback_name: str = "") -> dict | None:
             "leader": leader,
             "transport_capacity": transport,
             "composition": composition,
+            "wargear_rules": wargear_rules,
+            "available_weapons": available_weapons,
             "base_size": base_size if base_size and base_size != NA else None,
             "notes": None,
         }
